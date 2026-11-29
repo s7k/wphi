@@ -61,7 +61,7 @@ export function SettingsPanel(props: { settings: Settings; onSaved: (s: Settings
           </label>
           <label>
             <input type="checkbox" checked={s.confirmTransfer} onChange={(e) => set("confirmTransfer", e.target.checked)} />
-            別のサーバ(違うアドレスかポート)の世界へ移る時に、キャラの ID を送ってよいか確かめる(オフだと確かめずに移った先のサーバへ ID を渡す)
+            違うホストのサーバの世界へ移る時に、キャラの ID を送ってよいか確かめる(オフだと確かめずに移った先のサーバへ ID を渡す)
           </label>
         </fieldset>
         <fieldset className="settings-group">

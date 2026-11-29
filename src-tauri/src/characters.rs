@@ -1,7 +1,7 @@
 //! 登録したキャラの一覧と、開いていたタブの保存。
 //!
-//! キャラ ID はログインの認証情報そのものなので、UI には返さない。Windows は資格情報マネージャに、
-//! macOS と Linux は設定フォルダの `<表示名>.chara/.phirc` に置く。
+//! キャラ ID はログインの認証情報そのものなので、UI には返さない。どの OS も設定フォルダの `<表示名>.chara/.phirc` に置く。
+//! OS のキーチェーンは、前の版が置いた ID を .phirc へ移す時にだけ読む (#222)。
 //! 一覧(表示名・接続先)と開いていたタブは、設定フォルダの `characters.json` に置く。
 
 use std::path::{Path, PathBuf};
@@ -119,7 +119,8 @@ pub fn set_id(dir: &Path, ch: &Character, id: &str) -> Result<(), String> {
         .create(parent)
         .map_err(|e| format!("{}: {e}", parent.display()))?;
     let mut f = options.open(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-    f.write_all(format!("{id}\n{}:{}\n", ch.host, ch.port).as_bytes())
+    // 読む get_id と Philly に合わせて cp932 で書く (#223)
+    f.write_all(&codec::encode(&format!("{id}\n{}:{}\n", ch.host, ch.port)))
         .map_err(|e| format!("{}: {e}", path.display()))
 }
 
