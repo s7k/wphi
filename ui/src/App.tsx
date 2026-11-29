@@ -31,7 +31,7 @@ import { ListOverlay } from "./ListOverlay";
 import { checkAll, listNo, listOk, moreNo, moveListCursor, receiveList, type ListFlow, type ListState } from "./list.ts";
 import { trace } from "./trace.ts";
 import { PREDICT_TICK_MS, predictedMap, Predictor } from "./predict.ts";
-import { hasItem, selfPos } from "./mapRender.ts";
+import { selfPos } from "./mapRender.ts";
 import { CHAR_ACTION_EVENT, EAGLE_EYE_EVENT, MAP_HIDDEN_EVENT, MAP_LIST_EVENT, MAP_STATE_EVENT, PARTY_FOLLOW_EVENT, type CharAction, PARTY_OPEN_EVENT, TRANSFER_NO, TRANSFER_YES, type FloorItem, type TalkWord, type Quest, type TradeSide, type ItemInfo, type MapListAction, type PartyMember, type MapState, type Skill, type Spell, type UiEvent } from "./protocol";
 import { Window } from "@tauri-apps/api/window";
 import { LogFind } from "./LogFind";
@@ -39,14 +39,15 @@ import { pushLine, pushLines, scopeLogCss, type LogLine } from "./logLines.ts";
 import { createLogWriter } from "./logSave.ts";
 import { characterTarget, needsCloseConfirm } from "./tabs.ts";
 import { signLine, signMode, type SignReading } from "./signHead.ts";
-import { attackPlan, nextTarget } from "./target.ts";
+import { nextTarget } from "./target.ts";
 import { QuestHud, ShopPanel, TalkPanel, TradePanel } from "./ShopTalk";
 import { afterClose, DEAD_LINE, KICKED_LINE, lossText, RETRY_DELAYS } from "./reconnect.ts";
 import { applyMapset, holdMapset, type PendingMapset } from "./mapsetPending.ts";
 import { castLines, loadSpellOrder, moveSpell, orderSpells, saveSpellOrder, SPELL_WAIT_MS, waitsForOrder } from "./spells.ts";
 import { SpellBar } from "./SpellBar";
-import { bestReady, pickSkills, skillLeft, type SkillTimers } from "./skills.ts";
-import { followGoal, followStep, targetPos, type FollowMemory } from "./follow.ts";
+import { pickSkills, skillLeft, type SkillTimers } from "./skills.ts";
+import { FOLLOW_MS, followGoal, followStep, targetPos, type FollowMemory } from "./follow.ts";
+import { createAutoAttack, type AutoDeps } from "./autoAttack.ts";
 import { TabBar } from "./TabBar";
 import { LogView } from "./LogView";
 import { INPUT_MENU, INPUT_MENU_EVENT, InputEditor } from "./InputEditor";
@@ -94,12 +95,6 @@ const CAST_START = /^DM > (.+ を唱えています\.\.\.|.+ is being cast\.\.\.
 const CAST_STOP = /^DM > (詠唱を止めました|Stop casting)/;
 /** 詠唱の長さの上限の見込み (ms)。#end-mg が届かない時に待たせ続けない為 */
 const CAST_MAX_MS = 8000;
-/** 自動攻撃で、殴るか近づくかを決める間隔 (ms)。攻撃の待ちの間は殴らないので、待ちより短くてよい */
-const AUTO_ATTACK_MS = 150;
-/** 自動攻撃で、近づけずに待つのがこれより続いたら諦める (ms) */
-const STUCK_MS = 4000;
-/** 倒した後、落とし物が地図に載るのを待つ間と、拾う手順の 1 歩ごとの間 (ms) */
-const LOOT_WAIT_MS = 400;
 
 export type Tab = {
   session: number;
@@ -584,118 +579,31 @@ export function App() {
     if (activeRef.current !== null)
       append(activeRef.current, systemOk(next.autoSkipLowKarma ? "カルマの低い NPC (町の人など) を対象にしません。" : "カルマの低い NPC も対象にします。"));
   };
-  /**
-   * 対象を殴る 1 回分。対象が隣なら向いて hit、離れていれば 1 歩近づく。対象が居なければ外す。
-   * auto は自動攻撃の見回りから呼ぶ時で、攻撃の待ちの間は何もしない。対象が無ければ false (呼んだ側が普通の hit を送る)
-   */
-  const attackTarget = (session: number, auto = false): boolean => {
-    const s = mapStates.current.get(session);
-    if (s?.target === undefined || !s.map) return false;
-    // 表のタブは、返事を待たずに進んだとみなした分をずらした地図で決める。届いた最後の地図のままだと、
-    // 送った 1 歩の分を数えずにもう 1 歩送り、行き過ぎて対象のマスに重なった
-    const o = session === activeRef.current ? predictor.current.offset : { dx: 0, dy: 0 };
-    // 自動攻撃のこちらの攻撃の待ちの間は、こちらを向いている敵の横へよける (target.ts の dodge)
-    const plan = attackPlan(o.dx || o.dy ? predictedMap(s.map, o.dx, o.dy) : s.map, s.target, { dodge: auto && !!s.mode?.attack });
-    const now = performance.now();
-    if (plan.kind !== "wait") stuck.current.delete(session);
-    if (plan.kind === "lost") {
-      const was = s.autoAttack;
-      // setTarget が s.target を消すので、比べる番号を先に取っておく (#212)
-      const id = s.target;
-      setTarget(session, null);
-      // 直前まで隣で殴っていた対象が消えたら、倒したとみなし、そのマスに落ちた物を拾いに行く (自動攻撃の時だけ)
-      const near = lastNear.current.get(session);
-      if (was && near && near.id === id && now - near.at < 1500) {
-        loot.current.set(session, { dx: near.dx, dy: near.dy, at: now, phase: "look" });
-        append(session, systemOk("対象を倒したので、自動攻撃を止めました。"));
-      } else append(session, systemOk(was ? "対象を見失ったので、自動攻撃を止めました。" : "対象を見失いました。"));
-    } else if (plan.kind === "hit") {
-      if (plan.near) lastNear.current.set(session, { id: s.target, dx: plan.near.x, dy: plan.near.y, at: now });
-      if (!(auto && s.mode?.attack)) {
-        // 自動攻撃は、技の待ちが明けていれば一番強い技を予約してから殴る (設定でオン。ui/src/skills.ts)
-        const t = tabOf(session);
-        // 待ちの明けた技のうち一番強い物。強い技が待ちの間は次に強い技を使うので、全ての技が順に出る
-        const sk = auto && settingsRef.current.autoUseSkill ? bestReady(t?.skills ?? [], t?.skillTimers, now) : null;
-        if (sk) sendLine(session, `#ex-skill ${sk.no}`);
-        sendLines(session, plan.turn ? `turn ${plan.turn}\nhit` : "hit");
-      }
-    } else if (plan.kind === "step") {
-      // ついて行く機能と同じく、前の移動の返事を待ち、FOLLOW_MS に 1 歩まで
-      const now = performance.now();
-      const waiting = session === activeRef.current && (predictor.current.waiting || predictor.current.unconfirmed > 0);
-      if (!waiting && now - lastAutoStep.current >= FOLLOW_MS) {
-        lastAutoStep.current = now;
-        sendMove(session, moveCommand(plan.key, "none", true));
-      }
-    } else if (!auto) sendLine(session, "hit");
-    else if (!s.mode?.attack) {
-      // 道が無いなどで近づけないまま (待つだけのまま) STUCK_MS 経ったら、諦めて止める
-      const since = stuck.current.get(session) ?? now;
-      stuck.current.set(session, since);
-      if (now - since > STUCK_MS) {
-        stuck.current.delete(session);
-        setTarget(session, null);
-        append(session, systemNg("対象に届かないので、自動攻撃を止めました。"));
-      }
-    }
-    return true;
+  // 自動攻撃 (ui/src/autoAttack.ts)。deps は描画のたびに作り直した関数を読む
+  const autoDeps = useRef<AutoDeps | null>(null);
+  autoDeps.current = {
+    mapState: (session) => mapStates.current.get(session),
+    active: () => activeRef.current,
+    predictor: () => predictor.current,
+    settings: () => settingsRef.current,
+    skills: (session) => {
+      const t = tabOf(session);
+      return { skills: t?.skills ?? [], timers: t?.skillTimers };
+    },
+    casting,
+    setTarget,
+    autoOff: (session) => {
+      update(session, (t) => ({ ...t, autoAttack: false }));
+      sendMapState(session);
+    },
+    ok: (session, message) => append(session, systemOk(message)),
+    ng: (session, message) => append(session, systemNg(message)),
+    sendLine,
+    sendLines,
+    sendMove: (session, text) => sendMove(session, text),
   };
-  // 自動攻撃の歯止めと後始末 (#183)。lastInput は最後にキーかマウスを触った時刻、stuck は近づけずに待ち始めた時刻、
-  // lastNear は最後に隣で殴った対象とその向き、loot は倒した対象のマスの落とし物を拾う手順
-  const lastInput = useRef(performance.now());
-  const stuck = useRef(new Map<number, number>());
-  const lastNear = useRef(new Map<number, { id: number; dx: number; dy: number; at: number }>());
-  const loot = useRef(new Map<number, { dx: number; dy: number; at: number; phase: "look" | "walk" | "pick" }>());
-  const stopAuto = (session: number, message: string) => {
-    const s = mapStates.current.get(session);
-    if (!s?.autoAttack) return;
-    s.autoAttack = false;
-    update(session, (t) => ({ ...t, autoAttack: false }));
-    sendMapState(session);
-    append(session, systemNg(message));
-  };
-  /** 倒した対象のマスに落ちた物を拾う 1 回分。look で物があれば 1 歩乗り、着いたらカバンへ拾い、残りのお金を get で拾う */
-  const lootTick = (session: number) => {
-    const l = loot.current.get(session);
-    const map = mapStates.current.get(session)?.map;
-    if (!l || !map) return;
-    const now = performance.now();
-    if (now - l.at < LOOT_WAIT_MS || (session === activeRef.current && predictor.current.waiting)) return;
-    const me = selfPos(map.width, map.height, false);
-    const itemAt = (x: number, y: number) => hasItem(map.cells[y * map.width + x]?.attr ?? 0);
-    if (l.phase === "look") {
-      const key = ({ "0,-1": "8", "1,0": "6", "0,1": "2", "-1,0": "4" } as Record<string, MoveKey>)[`${l.dx},${l.dy}`];
-      if (!key || !itemAt(me.x + l.dx, me.y + l.dy)) return void loot.current.delete(session);
-      sendMove(session, moveCommand(key, "none", true));
-      loot.current.set(session, { ...l, at: now, phase: "walk" });
-    } else if (l.phase === "walk") {
-      sendLine(session, "#ex-inv pick");
-      loot.current.set(session, { ...l, at: now, phase: "pick" });
-    } else {
-      // カバンへ拾えない物 (お金や、カバンの無い世界の物) が残っていれば get で拾う
-      if (itemAt(me.x, me.y)) sendLine(session, "get");
-      loot.current.delete(session);
-    }
-  };
-  const lastAuto = useRef(0);
-  const lastAutoStep = useRef(0);
-  const autoAttackTick = (session: number | null) => {
-    if (session === null || casting(session)) return;
-    const now = performance.now();
-    if (now - lastAuto.current < AUTO_ATTACK_MS) return;
-    lastAuto.current = now;
-    if (loot.current.has(session)) return lootTick(session);
-    const s = mapStates.current.get(session);
-    if (!s?.autoAttack) return;
-    const st = settingsRef.current;
-    // 触らない時間と自分の HP の歯止め。自動攻撃は hit と go を送り続けるので、DM から見ると放置にならない
-    if (st.autoStopIdleMin > 0 && now - lastInput.current > st.autoStopIdleMin * 60_000)
-      return stopAuto(session, `${st.autoStopIdleMin} 分触らなかったので、自動攻撃を止めました。`);
-    const hp = s.status;
-    if (st.autoStopHp > 0 && hp?.hp !== undefined && hp.maxHp && (hp.hp * 100) / hp.maxHp < st.autoStopHp)
-      return stopAuto(session, `HP が ${st.autoStopHp}% を切ったので、自動攻撃を止めました。`);
-    attackTarget(session, true);
-  };
+  const auto = useRef(createAutoAttack(() => autoDeps.current!)).current;
+  const attackTarget = auto.attackTarget;
   /** 裏のタブのついて行く 1 回分。ゲートで飛んだかの判断は省く (歩いた位置を確かめる予想が無い) */
   const followBackground = (session: number, f: { name: string; mem: FollowMemory; lastSend: number; pending?: number }) => {
     if (casting(session)) return;
@@ -767,7 +675,7 @@ export function App() {
       if (predictor.current.tick()) sendMapState(activeRef.current);
       // 裏のタブのキャラも、ついて行く間は歩く
       for (const session of [...follows.current.keys()]) followTick(session);
-      autoAttackTick(activeRef.current);
+      auto.tick(activeRef.current);
       stepWalker(activeRef.current);
     }, PREDICT_TICK_MS);
     return () => {
@@ -1072,7 +980,7 @@ export function App() {
     };
     const onDom = (e: globalThis.KeyboardEvent) => {
       // 自動攻撃の放置の歯止めの為に、最後に触った時刻を覚える (発言欄の打鍵も含む)
-      lastInput.current = performance.now();
+      auto.touch();
       // ログの検索(Ctrl+F、macOS は Cmd+F)。入力欄にいても開く
       if (e.type === "keydown" && e.code === "KeyF" && (isMac() ? e.metaKey : e.ctrlKey) && !e.shiftKey && !e.altKey) {
         e.preventDefault();
@@ -1102,7 +1010,7 @@ export function App() {
     };
     document.addEventListener("click", onClick);
     const forwarded = listen<ForwardedKey>(KEY_EVENT, (e) => {
-      lastInput.current = performance.now();
+      auto.touch();
       onKey(e.payload);
     });
     // リスト表示中に何かを送ったら、続きのページの番号(ずれ+9)でない限りリストを閉じる(Philly の SendTextListCancel)。
@@ -1216,7 +1124,7 @@ export function App() {
     // マップのマウス操作(Philly の MapForm.cpp の FormMouseDown)
     let lastFollow = 0;
     const mouse = listen<ForwardedMouse>(MOUSE_EVENT, (e) => {
-      lastInput.current = performance.now();
+      auto.touch();
       const m = e.payload;
       const session = activeRef.current;
       if (session === null) return;
@@ -2005,9 +1913,7 @@ export function App() {
     follows.current.delete(session);
     recentLines.current.delete(session);
     castUntil.current.delete(session);
-    stuck.current.delete(session);
-    lastNear.current.delete(session);
-    loot.current.delete(session);
+    auto.forget(session);
     const wait = ulistWaits.current.get(session);
     if (wait) window.clearTimeout(wait.timer);
     ulistWaits.current.delete(session);
@@ -2400,9 +2306,6 @@ function pick(e: globalThis.KeyboardEvent) {
   const { code, shiftKey, ctrlKey, altKey, metaKey, repeat } = e;
   return { code, shiftKey, ctrlKey, altKey, metaKey, repeat };
 }
-
-/** 追尾移動で、続けて送る間隔の下限(ms)。サーバは 0.1 秒に1行ずつ処理する */
-const FOLLOW_MS = 110;
 
 /** #ex-inv no の理由(phi_dm の phi_items.rs の ex_inv) */
 const BAG_REFUSED: Record<string, string> = {

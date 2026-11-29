@@ -5,6 +5,9 @@
 
 /** 仲間の位置がこれより大きく 1 度に動いたら、ゲートやスイッチで飛んだとみなす */
 export const JUMP_CELLS = 3;
+
+/** 追尾移動で、続けて送る間隔の下限(ms)。サーバは 0.1 秒に1行ずつ処理する */
+export const FOLLOW_MS = 110;
 import type { MoveKey } from "./keys.ts";
 import { charCells, isBig, selfPos, UNKNOWN } from "./mapRender.ts";
 import { BLOCKED } from "./predict.ts";
