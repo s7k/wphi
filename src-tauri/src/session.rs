@@ -500,7 +500,11 @@ pub async fn run(login: Login, mut outgoing: mpsc::Receiver<String>, mut emit: i
                     last_recv = Instant::now();
                     match moved {
                         Transfer::Stay(skipped) => queue.extend(skipped),
-                        Transfer::Moved => break,
+                        Transfer::Moved => {
+                            // 移動先は別の版のサーバかも知れない。#code-sjis-ok を返すかは移動先で見直す (#215)
+                            answers = false;
+                            break;
+                        }
                         Transfer::Closed => return emit(quit(&mut conn.stream).await),
                     }
                 }
@@ -645,18 +649,39 @@ async fn handle_transfer(
     // 送信キューが閉じたら(タブを閉じた)移動をやめる。待たないと、閉じたタブのキャラが移動先へログインする(#71)
     // 今と違うホストへ移る時は、キャラ ID を送る前に確かめる(#51)。
     // 悪意のあるサーバか乗っ取られたサーバが、任意のホストへ #reserve <ID> を送らせられる為
+    let mut held = Vec::new();
     if let Some((h, p)) = transfer_target(server).filter(|(h, _)| !h.eq_ignore_ascii_case(&conn.host)) {
         emit(UiEvent::Ui(UiOnly::ConfirmTransfer {
             host: h.into(),
             port: p,
         }));
+        // 待つ間も移動元の受信を読む。読まないと #lag に返せず、サーバの lag 判定で切られる (#218)。
+        // 他の行は取っておき、移動をやめた時に元の流れへ戻す
+        let keep = &mut held;
         let answer = async {
+            let mut buf = [0u8; 4096];
             loop {
-                match outgoing.recv().await {
-                    Some(l) if l == TRANSFER_YES => break Some(true),
-                    Some(l) if l == TRANSFER_NO => break Some(false),
-                    Some(l) => keep_view(&l, view),
-                    None => break None,
+                tokio::select! {
+                    l = outgoing.recv() => match l {
+                        Some(l) if l == TRANSFER_YES => break Some(true),
+                        Some(l) if l == TRANSFER_NO => break Some(false),
+                        Some(l) => keep_view(&l, view),
+                        None => break None,
+                    },
+                    n = conn.stream.read(&mut buf) => {
+                        let Ok(n) = n else { break None };
+                        if n == 0 {
+                            break None;
+                        }
+                        let Ok(data) = conn.inflate.feed(&buf[..n]) else { break None };
+                        for line in conn.lines.feed(&data) {
+                            if line == b"#lag" {
+                                let _ = put(&mut conn.stream, &line_bytes("#end-lag")).await;
+                            } else {
+                                keep.push(line);
+                            }
+                        }
+                    }
                 }
             }
         };
@@ -672,12 +697,12 @@ async fn handle_transfer(
             Some(false) => {
                 emit(system(false, "世界移動をやめました"));
                 let _ = put(&mut conn.stream, &line_bytes("#no-srv")).await;
-                return Transfer::Stay(Vec::new());
+                return Transfer::Stay(held);
             }
             Some(true) => {}
         }
     }
-    let mut skipped = Vec::new();
+    let mut skipped = held;
     // 移動先へ送る視界。移動の間に変わったら、移動の後に送り直す
     let moving_view = *view;
     let moved = tokio::select! {

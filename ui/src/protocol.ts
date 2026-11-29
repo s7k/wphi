@@ -226,6 +226,8 @@ export type MapState = {
   world?: string;
   area?: string;
   map?: MapEvent;
+  /** map を入れ替える度に 1 増やす。地図の窓は地図の中身でなくこの番号で比べる (#216) */
+  mapSeq?: number;
   status?: StatusEvent;
   cond?: CondEvent;
   mode?: ModeEvent;

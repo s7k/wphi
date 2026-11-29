@@ -158,7 +158,8 @@ export function MapView(props: { embedded?: boolean; modern?: boolean }) {
   const pred = state?.predict;
   const map = useMemo(
     () => (raw && pred && (pred.dx || pred.dy) ? predictedMap(raw, pred.dx, pred.dy) : raw),
-    [raw, pred?.dx, pred?.dy],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- raw は届く度に別のオブジェクトなので、地図の番号で比べる (#216)
+    [state?.session, state?.mapSeq, pred?.dx, pred?.dy],
   );
   const [area, setArea] = useState({ w: 0, h: 0 });
   useEffect(() => {
@@ -247,8 +248,8 @@ export function MapView(props: { embedded?: boolean; modern?: boolean }) {
     const t = setTimeout(() => invoke("set_map_view", { width: viewW, height: viewH }).catch(console.error), 300);
     return () => clearTimeout(t);
   }, [shown, viewW, viewH]);
-  // MapState は status などが変わっただけでも新しいオブジェクトで届くので、マップは中身で比べる
-  const mapKey = useMemo(() => JSON.stringify(map ?? null), [map]);
+  // MapState は status などが変わっただけでも新しいオブジェクトで届くので、マップは番号で比べる (#216)
+  const mapKey = `${state?.session}:${state?.mapSeq}:${pred?.dx ?? 0}:${pred?.dy ?? 0}`;
   const square = props.modern ? Math.max(viewW, viewH) : Math.min(viewW, viewH);
   const view = northFix ? { w: viewW, h: viewH } : { w: square, h: square };
   // 盤面は届いた地図のまま描き、窓には view の範囲を見せる(v6 は外周1マスが窓の外)

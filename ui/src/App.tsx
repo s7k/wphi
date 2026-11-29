@@ -600,10 +600,12 @@ export function App() {
     if (plan.kind !== "wait") stuck.current.delete(session);
     if (plan.kind === "lost") {
       const was = s.autoAttack;
+      // setTarget が s.target を消すので、比べる番号を先に取っておく (#212)
+      const id = s.target;
       setTarget(session, null);
       // 直前まで隣で殴っていた対象が消えたら、倒したとみなし、そのマスに落ちた物を拾いに行く (自動攻撃の時だけ)
       const near = lastNear.current.get(session);
-      if (was && near && near.id === s.target && now - near.at < 1500) {
+      if (was && near && near.id === id && now - near.at < 1500) {
         loot.current.set(session, { dx: near.dx, dy: near.dy, at: now, phase: "look" });
         append(session, systemOk("対象を倒したので、自動攻撃を止めました。"));
       } else append(session, systemOk(was ? "対象を見失ったので、自動攻撃を止めました。" : "対象を見失いました。"));
@@ -1307,6 +1309,7 @@ export function App() {
     switch (ev.type) {
       case "map": {
         s.map = ev;
+        s.mapSeq = (s.mapSeq ?? 0) + 1;
         // 視界から外れたキャラの HP の割合と詠唱は捨てる (#v6 O に載るキャラの分だけ届く)
         if (s.charHp) {
           const ids = new Set(ev.chars.map((c) => c.id));
@@ -1372,6 +1375,8 @@ export function App() {
       case "worldMoved":
         // 移動先から #ex-notice が届くまで(Philly の RewriteSaveData)
         s.world = s.area = "???";
+        // 斜め 1 行 (move=diag) を知っているかは移動先の #v6 で見直す (#215)
+        diagLine.current.delete(session);
         break;
       case "notice":
         // マップセットは続いて届く地図と一緒に地図の窓へ送る (ui/src/mapsetPending.ts)
@@ -1999,6 +2004,10 @@ export function App() {
     transferAsks.current.delete(session);
     follows.current.delete(session);
     recentLines.current.delete(session);
+    castUntil.current.delete(session);
+    stuck.current.delete(session);
+    lastNear.current.delete(session);
+    loot.current.delete(session);
     const wait = ulistWaits.current.get(session);
     if (wait) window.clearTimeout(wait.timer);
     ulistWaits.current.delete(session);

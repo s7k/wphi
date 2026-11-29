@@ -42,14 +42,24 @@ function notifySent(detail: Sent) {
   else emitTo("main", SENT_EVENT, detail).catch(console.error);
 }
 
+/** セッションごとに、前の送信の invoke が済んでから次を送る。
+ * 投げっぱなしだと Tauri が呼び出しごとに別のタスクで動かし、`#ex-skill` と `hit` の様に続けて送った行の順が入れ替わる (#214) */
+const sending = new Map<number, Promise<unknown>>();
+function enqueue(session: number, cmd: string, args: Record<string, unknown>) {
+  const next = (sending.get(session) ?? Promise.resolve()).then(() => invoke(cmd, args)).catch(console.error);
+  sending.set(session, next);
+  // 済んだら消す。後ろに次が繋がっていれば消さない
+  next.then(() => sending.get(session) === next && sending.delete(session));
+}
+
 export function sendLine(session: number, text: string) {
-  invoke("send_line", { session, text }).catch(console.error);
+  enqueue(session, "send_line", { session, text });
   notifySent({ session, text });
 }
 
 /** 改行を含む文字列(看板の本文、F8〜F12)を1行ずつ順に送る。sendLine は改行を含む文字列を送らない */
 export function sendLines(session: number, text: string) {
-  invoke("send_lines", { session, lines: text.split(/\r?\n/) }).catch(console.error);
+  enqueue(session, "send_lines", { session, lines: text.split(/\r?\n/) });
   notifySent({ session, text });
 }
 
