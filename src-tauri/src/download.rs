@@ -118,10 +118,38 @@ fn extract_up_to(lzh: &[u8], dest: &Path, limit: u64) -> Result<Vec<String>, Str
     Ok(names)
 }
 
-/// 中のパスの最後の部分。`..` や空の物は使わない
+/// 中のパスの最後の部分。`..` や空の物は使わない。
+/// Windows で別の場所を指す名前 (`C:a.bmp` のドライブ指定、`a.bmp:s` の代替データストリーム、`CON` 等のデバイス) も使わない (#213)。
+/// 判定はフォルダ名と同じ dir_name で、直さずに済む名前だけを通す
 fn file_name(path: &str) -> Option<String> {
     let name = path.rsplit(['/', '\\']).next()?;
-    (!name.is_empty() && name != "." && name != "..").then(|| name.to_string())
+    (!name.is_empty() && dir_name(name) == name).then(|| name.to_string())
+}
+
+/// 表示名をフォルダ名にする。ファイル名に使えない文字は `_` にし、前後の `.` と空白を落とす
+/// (Windows は末尾の `.` と空白を落とすので、`a.` が `a` と同じフォルダになる)。
+/// `CON`・`NUL` などの Windows の予約名は、デバイスを指してしまうので `_` を足す。
+pub(crate) fn dir_name(label: &str) -> String {
+    let safe: String = label
+        .chars()
+        .map(|c| {
+            if c.is_control() || r#"/\:*?"<>|"#.contains(c) {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    let safe = safe.trim_matches(|c: char| c == '.' || c.is_whitespace());
+    if safe.is_empty() {
+        return "_".into();
+    }
+    let stem = safe.split('.').next().unwrap_or(safe).to_ascii_uppercase();
+    let reserved = ["CON", "PRN", "AUX", "NUL"].contains(&stem.as_str())
+        || (stem.len() == 4
+            && (stem.starts_with("COM") || stem.starts_with("LPT"))
+            && stem.as_bytes()[3].is_ascii_digit());
+    if reserved { format!("{safe}_") } else { safe.into() }
 }
 
 /// 新規接続の設定(resist.ini)の世界
@@ -191,6 +219,10 @@ mod tests {
         assert_eq!(file_name("a\\..\\b.bmp").as_deref(), Some("b.bmp"));
         assert_eq!(file_name("x/.."), None);
         assert_eq!(file_name("dir/"), None);
+        assert_eq!(file_name("C:evil.bmp"), None);
+        assert_eq!(file_name("a.bmp:stream"), None);
+        assert_eq!(file_name("x/NUL.bmp"), None);
+        assert_eq!(file_name("a\u{1}.bmp"), None);
     }
 
     /// 無圧縮(-lh0-)・レベル0のヘッダを1つ組み立てる

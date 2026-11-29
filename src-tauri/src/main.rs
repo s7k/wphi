@@ -4,6 +4,7 @@ mod assets;
 mod auto_unequip;
 mod characters;
 mod download;
+use download::dir_name;
 mod jsonfile;
 mod logs;
 mod menu;
@@ -499,6 +500,8 @@ fn connect(
     sessions.senders.lock().unwrap().insert(no, tx);
     let store = store_path(&app)?;
     let cleanup = app.clone();
+    // insert が済むまで tasks を握っておく。すぐ終わったタスクの remove が insert より先に走ると、終わったハンドルが残る (#217)
+    let mut tasks = sessions.tasks.lock().unwrap();
     let task = tauri::async_runtime::spawn(async move {
         session::run(Login { host, port, id, view }, rx, move |ev| {
             // 世界移動したら、登録したキャラの接続先を書き換える(Philly の RewriteSaveData)
@@ -535,7 +538,7 @@ fn connect(
         cleanup.state::<Sessions>().senders.lock().unwrap().remove(&no);
         cleanup.state::<Sessions>().tasks.lock().unwrap().remove(&no);
     });
-    sessions.tasks.lock().unwrap().insert(no, task);
+    tasks.insert(no, task);
     Ok(no)
 }
 
@@ -650,31 +653,6 @@ fn is_app_url(url: &tauri::Url) -> bool {
     }
 }
 
-/// 表示名をフォルダ名にする。ファイル名に使えない文字は `_` にし、前後の `.` と空白を落とす
-/// (Windows は末尾の `.` と空白を落とすので、`a.` が `a` と同じフォルダになる)。
-/// `CON`・`NUL` などの Windows の予約名は、デバイスを指してしまうので `_` を足す。
-fn dir_name(label: &str) -> String {
-    let safe: String = label
-        .chars()
-        .map(|c| {
-            if c.is_control() || r#"/\:*?"<>|"#.contains(c) {
-                '_'
-            } else {
-                c
-            }
-        })
-        .collect();
-    let safe = safe.trim_matches(|c: char| c == '.' || c.is_whitespace());
-    if safe.is_empty() {
-        return "_".into();
-    }
-    let stem = safe.split('.').next().unwrap_or(safe).to_ascii_uppercase();
-    let reserved = ["CON", "PRN", "AUX", "NUL"].contains(&stem.as_str())
-        || (stem.len() == 4
-            && (stem.starts_with("COM") || stem.starts_with("LPT"))
-            && stem.as_bytes()[3].is_ascii_digit());
-    if reserved { format!("{safe}_") } else { safe.into() }
-}
 
 /// 設定フォルダ(characters.json と settings.json の置き場)を開く
 #[tauri::command]
