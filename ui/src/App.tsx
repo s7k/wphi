@@ -30,8 +30,7 @@ import { PrivLauncher, PrivWindow, type PrivConv } from "./PrivPanel";
 import { ListOverlay } from "./ListOverlay";
 import { checkAll, listNo, listOk, moreNo, moveListCursor, receiveList, type ListFlow, type ListState } from "./list.ts";
 import { trace } from "./trace.ts";
-import { PREDICT_TICK_MS, predictedMap, Predictor } from "./predict.ts";
-import { selfPos } from "./mapRender.ts";
+import { PREDICT_TICK_MS, Predictor } from "./predict.ts";
 import { CHAR_ACTION_EVENT, EAGLE_EYE_EVENT, MAP_HIDDEN_EVENT, MAP_LIST_EVENT, MAP_STATE_EVENT, PARTY_FOLLOW_EVENT, type CharAction, PARTY_OPEN_EVENT, TRANSFER_NO, TRANSFER_YES, type FloorItem, type TalkWord, type Quest, type TradeSide, type ItemInfo, type MapListAction, type PartyMember, type MapState, type Skill, type Spell, type UiEvent } from "./protocol";
 import { Window } from "@tauri-apps/api/window";
 import { LogFind } from "./LogFind";
@@ -46,8 +45,9 @@ import { applyMapset, holdMapset, type PendingMapset } from "./mapsetPending.ts"
 import { castLines, loadSpellOrder, moveSpell, orderSpells, saveSpellOrder, SPELL_WAIT_MS, waitsForOrder } from "./spells.ts";
 import { SpellBar } from "./SpellBar";
 import { pickSkills, skillLeft, type SkillTimers } from "./skills.ts";
-import { FOLLOW_MS, followGoal, followStep, targetPos, type FollowMemory } from "./follow.ts";
+import { FOLLOW_MS } from "./follow.ts";
 import { createAutoAttack, type AutoDeps } from "./autoAttack.ts";
+import { createFollower, type FollowDeps } from "./autoFollow.ts";
 import { TabBar } from "./TabBar";
 import { LogView } from "./LogView";
 import { INPUT_MENU, INPUT_MENU_EVENT, InputEditor } from "./InputEditor";
@@ -63,8 +63,6 @@ export type Store = { characters: Character[]; openTabs: string[] };
 
 /** 最後の #user からこれだけ何も届かなければ、#ulist の返事が届き終わった事にする */
 const ULIST_QUIET_MS = 300;
-/** 裏のタブでついて行く時、1 歩送ってから移動の返事も地図も届かなければ、次を送るまで待つ上限 (ms) */
-const FOLLOW_PENDING_MS = 600;
 /** 取引の終わりと断りの理由 (#v6 Y end と #ex-trade no。phi_dm の docs/dev/protocol-v6.md の「取引」) */
 const TRADE_END: Record<string, string> = {
   moved: "どちらかが動きました",
@@ -458,70 +456,25 @@ export function App() {
   /** リストが出て歩くのを止めた。押したままのキーリピートでは歩き出さず、押し直すまで待つ */
   const walkHalted = useRef(false);
   const walking = (session: number) => settingsRef.current.smoothMove && predicting(session) && predictor.current.confirms;
-  /** ついて行っている仲間と、ゲートの覚え (ui/src/follow.ts の followGoal) */
-  /** pending は裏のタブで 1 歩送った時刻。移動の返事か地図が届くまで次を送らない */
-  const follows = useRef(new Map<number, { name: string; mem: FollowMemory; lastSend: number; pending?: number }>());
-  const startFollow = (session: number, name: string) => {
-    follows.current.set(session, { name, mem: {}, lastSend: 0 });
-    update(session, (t) => ({ ...t, following: name }));
-    append(session, systemOk(`${name} について行きます。移動のキーか Esc でやめます。`));
+  // ついて行く処理 (ui/src/autoFollow.ts)。deps は描画のたびに作り直した関数を読む
+  const followDeps = useRef<FollowDeps | null>(null);
+  followDeps.current = {
+    mapState: (session) => mapStates.current.get(session),
+    active: () => activeRef.current,
+    predictor: () => predictor.current,
+    party: (session) => tabOf(session)?.party ?? [],
+    banner: (session) => !!tabOf(session)?.following,
+    setBanner: (session, name) => update(session, (t) => ({ ...t, following: name })),
+    casting: (session) => casting(session),
+    walking: (session) => walking(session),
+    walkTo: (keys) => walker.current.setFollow(keys, "none"),
+    walkStop: () => walker.current.clear(),
+    ok: (session, message) => append(session, systemOk(message)),
+    sendMove: (session, text) => sendMove(session, text),
   };
-  const stopFollow = (session: number, message?: string) => {
-    const was = follows.current.delete(session);
-    // follows に無くても帯 (following) は消す。再接続の後に帯だけが残り、「やめる」で消えなかった (#160)
-    if (!was && !tabOf(session)?.following) return;
-    if (session === activeRef.current) walker.current.clear();
-    update(session, (t) => ({ ...t, following: null }));
-    if (was) append(session, systemOk(message ?? "ついて行くのをやめました。"));
-  };
-  /**
-   * ついて行く 1 回分。見回り (PREDICT_TICK_MS) ごとに、ついて行っている全部のタブについて呼ぶ。
-   * 表のタブは位置の予想を使い、スムーズ移動の歩き方か go で送る。裏のタブは最後に届いた地図から決め、
-   * 1 歩送ったら移動の返事か地図が届くまで待つ (位置の予想は表のタブの分しか無い)
-   */
-  const followTick = (session: number | null) => {
-    if (session === null || casting(session)) return;
-    const f = follows.current.get(session);
-    if (!f) return;
-    if (session !== activeRef.current) return followBackground(session, f);
-    const s = mapStates.current.get(session);
-    const raw = s?.map;
-    const walk = predictor.current.walk;
-    // walk (#v6 G で確かめた歩いた位置) はログインしてから一度歩くまで無い。無くても歩き始め、ゲートの判断だけ省く
-    const party = followParty(session, f.name, raw);
-    if (!raw || !party) return;
-    const o = predictor.current.offset;
-    const map = predictedMap(raw, o.dx, o.dy);
-    const me = selfPos(map.width, map.height, false);
-    const now = performance.now();
-    const g = followGoal(f.mem, targetPos(map, f.name, party), walk, me, now);
-    if (g.lost) return stopFollow(session, `${f.name} を見失いました。ついて行くのをやめました。`);
-    if (!g.goal) return;
-    const step = followStep(map, g.goal, g.onto);
-    if (!step || step === "arrived") return;
-    if (walking(session)) {
-      // スムーズ移動の歩き方に、追尾移動と同じく向きを渡す (120ms 届かなければ止まる)
-      walker.current.setFollow([step], "none");
-      return;
-    }
-    // 1 歩ずつ地図が変わる時は、前の移動の返事を待ち、FOLLOW_MS に 1 歩まで
-    if (predictor.current.waiting || now - f.lastSend < FOLLOW_MS) return;
-    f.lastSend = now;
-    sendMove(session, moveCommand(step, "none", true));
-  };
-  /** ついて行ける時は仲間の一覧を返す。v6 の北固定の地図でない時と、相手がパーティにいない時はやめる */
-  const followParty = (session: number, name: string, raw: MapState["map"]) => {
-    if (!raw?.v6 || !isNorthFix(raw)) {
-      if (raw) stopFollow(session, "ついて行けるのは、v6 のサーバで北固定の地図の時だけです。");
-      return null;
-    }
-    const party = tabOf(session)?.party ?? [];
-    if (!party.some((m) => m.name === name)) {
-      stopFollow(session, `${name} はパーティにいません。ついて行くのをやめました。`);
-      return null;
-    }
-    return party;
-  };
+  const follower = useRef(createFollower(() => followDeps.current!)).current;
+  const startFollow = follower.start;
+  const stopFollow = follower.stop;
   // 詠唱中 (DMM_CAST_NOW の行から #end-mg か DMM_CAST_STOP まで)。この間はついて行く・追尾移動・自動攻撃の go と hit を待たせる。
   // 詠唱中に go などの行を受けると、DM は詠唱を止める (#186)。#end-mg が来ない時の為に CAST_MAX_MS で切る
   const castUntil = useRef(new Map<number, number>());
@@ -604,24 +557,6 @@ export function App() {
   };
   const auto = useRef(createAutoAttack(() => autoDeps.current!)).current;
   const attackTarget = auto.attackTarget;
-  /** 裏のタブのついて行く 1 回分。ゲートで飛んだかの判断は省く (歩いた位置を確かめる予想が無い) */
-  const followBackground = (session: number, f: { name: string; mem: FollowMemory; lastSend: number; pending?: number }) => {
-    if (casting(session)) return;
-    const raw = mapStates.current.get(session)?.map;
-    const party = followParty(session, f.name, raw);
-    if (!raw || !party) return;
-    const now = performance.now();
-    if (f.pending !== undefined && now - f.pending < FOLLOW_PENDING_MS) return;
-    const me = selfPos(raw.width, raw.height, false);
-    const g = followGoal(f.mem, targetPos(raw, f.name, party), undefined, me, now);
-    if (g.lost) return stopFollow(session, `${f.name} を見失いました。ついて行くのをやめました。`);
-    if (!g.goal) return;
-    const step = followStep(raw, g.goal, g.onto);
-    if (!step || step === "arrived" || now - f.lastSend < FOLLOW_MS) return;
-    f.lastSend = now;
-    f.pending = now;
-    sendMove(session, moveCommand(step, "none", true));
-  };
   /** 押しているキーと追尾移動の向きで、次の1歩を送る。前の1歩を滑らせている間と、返事の来ていない移動が多い間は送らない */
   const stepWalker = (session: number | null) => {
     if (session === null || !walking(session)) return;
@@ -674,7 +609,7 @@ export function App() {
     const timer = setInterval(() => {
       if (predictor.current.tick()) sendMapState(activeRef.current);
       // 裏のタブのキャラも、ついて行く間は歩く
-      for (const session of [...follows.current.keys()]) followTick(session);
+      follower.tick();
       auto.tick(activeRef.current);
       stepWalker(activeRef.current);
     }, PREDICT_TICK_MS);
@@ -897,7 +832,7 @@ export function App() {
       const session = activeRef.current;
       if (session === null) return false;
       // カバン・パーティ・看板の札・priv の欄は Esc で閉じる。閉じる順は ui/src/keys.ts の escapeTarget
-      const esc = e.type === "keydown" && e.code === "Escape" ? escapeTarget({ ...tabOf(session), target: mapStates.current.get(session)?.target }, follows.current.has(session)) : null;
+      const esc = e.type === "keydown" && e.code === "Escape" ? escapeTarget({ ...tabOf(session), target: mapStates.current.get(session)?.target }, follower.has(session)) : null;
       if (esc) {
         if (esc === "bag") update(session, (t) => ({ ...t, bagOpen: false }));
         else if (esc === "party") update(session, (t) => ({ ...t, partyOpen: false }));
@@ -932,7 +867,7 @@ export function App() {
       }
       const move = moveInput(e, ctx);
       // 自分で歩いたら、ついて行くのをやめる
-      if (move && e.type === "keydown" && follows.current.has(session)) stopFollow(session);
+      if (move && e.type === "keydown" && follower.has(session)) stopFollow(session);
       // 離したキーは、歩き方を切り替えた後でも残らないように必ず消す。map 窓のフォーカスが外れた時は全部消す
       if (e.type === "keyup" && e.code === RELEASE_ALL) {
         walker.current.clear();
@@ -1226,8 +1161,7 @@ export function App() {
         // 地図より先に届いたマップセットは、この地図と一緒に地図の窓へ送る (ui/src/mapsetPending.ts)
         applyMapset(s, pendingMapsets.current.get(session));
         pendingMapsets.current.delete(session);
-        const f = follows.current.get(session);
-        if (f) f.pending = undefined;
+        follower.onMap(session);
         trace("main map");
         if (session === activeRef.current) predictor.current.onMap(ev.pos ? `${ev.pos.x},${ev.pos.y}` : null, ev);
         break;
@@ -1604,7 +1538,7 @@ export function App() {
           update(session, (t) => ({ ...t, closed: true }));
           if (wasOpen) afterClosed(session, label, mine);
           // 切れたら、ついて行くのをやめる。裏のタブは切れたセッションへ go を送り続けた (#160)
-          if (follows.current.has(session)) stopFollow(session, "切断したので、ついて行くのをやめました。");
+          if (follower.has(session)) stopFollow(session, "切断したので、ついて行くのをやめました。");
           break;
         }
         case "userList":
@@ -1740,8 +1674,7 @@ export function App() {
           if (r === "close") closeList(session);
           else if (r) {
             // ゲートで行き先を選ぶ一覧が出た。仲間がどれを選んだかは分からないので、ついて行くのをやめる
-            const f = follows.current.get(session);
-            if (f) stopFollow(session, `${f.name} はゲートで移動しました。行き先を選んでください。`);
+            follower.onGateList(session);
             // スムーズ移動で押し続けていても、ここで止める(stepWalker)
             if (session === activeRef.current && walking(session)) {
               walker.current.clear();
@@ -1761,8 +1694,7 @@ export function App() {
           if (session === activeRef.current && predictor.current.onMoved(ev.dx, ev.dy, ev.reason)) sendMapState(session);
           // 裏のタブでついて行く時、進めなかった返事 (0 0) なら地図は来ないので、ここで次を送れるようにする。
           // 進んだ時は、その後の地図が届くまで待つ (古い地図で次の 1 歩を決めない)
-          const f = follows.current.get(session);
-          if (f && ev.dx === 0 && ev.dy === 0) f.pending = undefined;
+          follower.onMoved(session, ev.dx, ev.dy);
           break;
         }
         case "effect":
@@ -1910,7 +1842,7 @@ export function App() {
     signReads.current.delete(session);
     transferAsks.current.get(session)?.abort();
     transferAsks.current.delete(session);
-    follows.current.delete(session);
+    follower.forget(session);
     recentLines.current.delete(session);
     castUntil.current.delete(session);
     auto.forget(session);
