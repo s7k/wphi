@@ -48,6 +48,7 @@ import { pickSkills, skillLeft, type SkillTimers } from "./skills.ts";
 import { FOLLOW_MS } from "./follow.ts";
 import { createAutoAttack, type AutoDeps } from "./autoAttack.ts";
 import { createFollower, type FollowDeps } from "./autoFollow.ts";
+import { tabEvent } from "./tabEvents.ts";
 import { TabBar } from "./TabBar";
 import { LogView } from "./LogView";
 import { INPUT_MENU, INPUT_MENU_EVENT, InputEditor } from "./InputEditor";
@@ -1561,39 +1562,19 @@ export function App() {
           break;
         }
         case "items":
-          update(session, (t) => ({ ...t, items: ev.items }));
-          break;
-        case "skills": {
-          // 武器の技 (#v6 Z)。left は持ち替える前から続く、その技の待ちの残り
+        case "skills":
+        case "skillWait":
+        case "floor":
+        case "shop":
+        case "quests":
+        case "trade":
+        case "bag":
+        case "bagRefused":
+        case "edit": {
           const now = performance.now();
-          update(session, (t) => ({
-            ...t,
-            skills: ev.skills,
-            skillTimers: {
-              until: Object.fromEntries(ev.skills.map((k) => [k.no, now + k.left * 100])),
-              ms: Object.fromEntries(ev.skills.map((k) => [k.no, Math.max(k.left, k.cd) * 100])),
-              gcdUntil: t.skillTimers?.gcdUntil ?? 0,
-              gcdMs: t.skillTimers?.gcdMs ?? 0,
-            },
-          }));
+          update(session, (t) => tabEvent(t, ev, now));
           break;
         }
-        case "skillWait":
-          // 技が出て、その技の待ちと共通の待ちに入った。使った技は長い扇形、他の技は共通の待ちの短い扇形で戻る
-          update(session, (t) => {
-            const now = performance.now();
-            const p = t.skillTimers ?? { until: {}, ms: {}, gcdUntil: 0, gcdMs: 0 };
-            return {
-              ...t,
-              skillTimers: {
-                until: { ...p.until, [ev.no]: now + ev.cd * 100 },
-                ms: { ...p.ms, [ev.no]: ev.cd * 100 },
-                gcdUntil: now + ev.gcd * 100,
-                gcdMs: ev.gcd * 100,
-              },
-            };
-          });
-          break;
         case "skillRefused":
           append(session, systemNg(ev.wait ? `技はあと ${Math.ceil(ev.wait / 10)} 秒使えません。` : "その技は今は出せません。"));
           break;
@@ -1607,22 +1588,8 @@ export function App() {
           });
           break;
         case "party":
-          // パーティを抜けたら、パーティのタブから全体へ戻す
-          update(session, (t) => ({ ...t, party: ev.members, partyMode: ev.members.length ? t.partyMode : false }));
+          update(session, (t) => tabEvent(t, ev, 0));
           onMapEvent(session, ev);
-          break;
-        case "floor":
-          update(session, (t) => ({ ...t, floor: ev.items }));
-          break;
-        case "shop":
-          update(session, (t) => ({ ...t, shop: ev.items.length ? ev.items : undefined }));
-          break;
-        case "quests":
-          update(session, (t) => {
-            const old = new Map((t.quests ?? []).map((q) => [q.no, q.text + "\t" + q.title]));
-            const moved = ev.quests.find((q) => q.kind === "sub" && old.get(q.no) !== q.text + "\t" + q.title);
-            return { ...t, quests: ev.quests, questRecent: moved?.no ?? t.questRecent };
-          });
           break;
         case "tradeAsk":
           // 取引の申し込み (#192)。受けると一覧が届いて窓が開く
@@ -1630,29 +1597,16 @@ export function App() {
             sendLine(session, ok ? "#ex-trade ok" : "#ex-trade cancel"),
           );
           break;
-        case "trade":
-          update(session, (t) => ({ ...t, trade: { name: ev.name, me: ev.me, you: ev.you } }));
-          break;
         case "tradeEnd":
-          update(session, (t) => ({ ...t, trade: undefined }));
+          update(session, (t) => tabEvent(t, ev, 0));
           append(session, ev.reason === "done" ? systemOk("取引が済みました。") : systemNg(`取引をやめました (${TRADE_END[ev.reason] ?? ev.reason})。`));
           break;
         case "tradeRefused":
           append(session, systemNg(`取引できません (${TRADE_REFUSED[ev.reason] ?? ev.reason})。`));
           break;
         case "talkWords":
-          if (!ev.words.length) {
-            update(session, (t) => ({ ...t, talk: undefined }));
-            append(session, systemNg("話せる相手が足元か目の前にいません。"));
-          } else update(session, (t) => ({ ...t, talk: ev.words }));
-          break;
-        case "bag":
-          // 断られた理由 (bagMessage) は残す。まとめて送った途中の 1 行が断られても、後の一覧で消えない様に。
-          // 消すのは次の操作を送る時 (sendBag)
-          update(session, (t) => ({ ...t, bag: ev.items }));
-          break;
-        case "bagRefused":
-          update(session, (t) => ({ ...t, bagMessage: BAG_REFUSED[ev.reason] ?? `出し入れ出来ません(${ev.reason})` }));
+          update(session, (t) => tabEvent(t, ev, 0));
+          if (!ev.words.length) append(session, systemNg("話せる相手が足元か目の前にいません。"));
           break;
         case "mode": {
           // 看板などの本文(#more 〜 #end-more)は、ログに流すのに加えて札に出す(試験中)
@@ -1663,11 +1617,6 @@ export function App() {
           onMapEvent(session, ev);
           break;
         }
-        case "edit":
-          // #m-edit で看板エディタを開き、#. で閉じる。#s-edit は Philly も何もしない(入力欄で答える)
-          if (ev.mode === "multi") update(session, (t) => ({ ...t, board: true }));
-          else if (ev.mode === "end") update(session, (t) => ({ ...t, board: false }));
-          break;
         case "list": {
           // 続きのページは、出しているリストの下に足す(#84)。map 窓にも溜めた全部を出す
           const r = receiveList(listFlow(session), ev.active, ev.lines, tabOf(session)?.list);
@@ -2239,22 +2188,6 @@ function pick(e: globalThis.KeyboardEvent) {
   return { code, shiftKey, ctrlKey, altKey, metaKey, repeat };
 }
 
-/** #ex-inv no の理由(phi_dm の phi_items.rs の ex_inv) */
-const BAG_REFUSED: Record<string, string> = {
-  off: "この世界ではカバンを使えません",
-  empty: "その枠には何もありません",
-  equipped: "装備中の物は入れられません",
-  nobreak: "この物はカバンに入れられません",
-  epic: "Epic の物は床に出せず、消す事も出来ません",
-  full: "カバンが一杯です",
-  hand: "手持ちが一杯か、その物がありません",
-  bad: "出し入れの指定が違います",
-  error: "カバンに入れられませんでした",
-  none: "ここで受け取ってもらえる物がありません",
-  gp: "お金はカバンに入れられません。拾ってください",
-  nobag: "この物はカバンに入れられません",
-  store: "預かり所のマスでは置けません",
-};
 
 /** マップを main 窓に出すか(クラシック(1窓)とモダン) */
 const inMain = (s: Settings) => s.singleWindow || s.modern;
