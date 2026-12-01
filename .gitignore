@@ -5,3 +5,5 @@ src-tauri/gen/
 dist-zip/
 mise.local.toml
 __pycache__/
+# tools/partsMask.py の確かめ用の絵
+out/

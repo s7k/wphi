@@ -8,6 +8,7 @@ use download::dir_name;
 mod jsonfile;
 mod logs;
 mod menu;
+mod recolor;
 mod register;
 mod session;
 mod settings;

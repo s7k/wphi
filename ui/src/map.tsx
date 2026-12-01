@@ -17,6 +17,7 @@ import { mouseDir, northFixTurn } from "./mouseDir.ts";
 import { addWalk, CHIP_SIZE, FLOOR_ITEMS_URL, MAP_TOP, selfPos, SLIDE_DELAY_MS, slideStep, timedWalk, viewArea, viewCover, viewFor, walkAt, walkDelay, type WalkSample } from "./mapRender";
 import { clampZoom, EXPERIMENT_EVENT, type Settings } from "./settings";
 import { MAP_HIDDEN_EVENT, MAP_LIST_EVENT, MAP_STATE_EVENT, PARTY_FOLLOW_EVENT, CHAR_ACTION_EVENT, type CharAction, PARTY_OPEN_EVENT, type CondEvent, type MapChar, type MapListAction, type MapState, type StatusEvent } from "./protocol";
+import { setRecolors } from "./recolor.ts";
 import { BuffBadges, CondBadges, Compass, StatusPanel } from "./StatusPanel";
 import { hideOnClose, useImages, useScreenshot } from "./windowUtil";
 import { glideMoves, GLIDE_MS } from "./glide.ts";
@@ -112,6 +113,8 @@ export function MapView(props: { embedded?: boolean; modern?: boolean }) {
       if (s.session !== p.session) prevStatus.current = { session: s.session, now: s.status, old: s.status };
       else if (JSON.stringify(s.status) !== JSON.stringify(p.now))
         prevStatus.current = { session: s.session, now: s.status, old: p.now ?? s.status };
+      // 色違いの決まりは絵の URL を作る所 (asset.ts の charaUrl) が読む
+      setRecolors(s.recolors);
       setState(s);
     });
     // 開いた直後の状態を main 窓に求める

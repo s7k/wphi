@@ -1199,6 +1199,9 @@ export function App() {
         if (session === activeRef.current && old?.exp !== ev.exp) syncMasterMenu();
         break;
       }
+      case "recolors":
+        s.recolors = ev.rules;
+        break;
       case "buff": {
         // 強化のゲージ (#v6 U)。left=0 は切れたか使い切った
         const buffs = { ...(s.buffs ?? {}) };

@@ -127,6 +127,8 @@ export type UiEvent =
   | { type: "skills"; skills: Skill[] }
   | { type: "skillWait"; no: number; cd: number; gcd: number }
   | { type: "skillRefused"; wait?: number }
+  /** #v6 V。世界のキャラグラの色違いの決まり (ui/src/recolor.ts) */
+  | { type: "recolors"; rules: string[] }
   /** #v6 U。自分に掛かった強化の残り (秒)。left=0 は切れたか使い切った */
   | { type: "buff"; name: string; left: number; total: number }
   /** #v6 I。手持ちの 8 個(空きは null) */
@@ -234,6 +236,8 @@ export type MapState = {
   cond?: CondEvent;
   /** 掛かっている強化 (#v6 U)。名前 → 切れる時刻 (Date.now() の ms) と保つ長さ (ms)。窓をまたぐので Date.now() で持つ */
   buffs?: Record<string, { until: number; total: number }>;
+  /** 世界のキャラグラの色違いの決まり (#v6 V の行) */
+  recolors?: string[];
   mode?: ModeEvent;
   /** #mapset-define の番号 1〜3 → マップセット(Philly の MapChipDefine。0 は mapset) */
   defines?: string[];

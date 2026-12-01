@@ -106,6 +106,11 @@ pub enum Event {
     Quests {
         quests: Vec<Quest>,
     },
+    /// `#v6 V <決まり>` 〜 `#v6 V .`。世界のキャラグラの色違いの決まり (phidm-v6 の phi.swt の `:V`)。
+    /// 中身は ui/src/recolor.ts が読む
+    Recolors {
+        rules: Vec<String>,
+    },
     /// `#v6 W`。詠唱 (cast) と攻撃の待ち (at) の長さ (0.1 秒単位)。ticks が None なら止まった。
     /// who は周りのキャラの番号 (#v6 O の C%04x)、自分なら None。spell は自分の詠唱の呪文の番号 (#v6 S の番号) (#185)
     Wait {
@@ -919,6 +924,8 @@ pub struct Parser {
     marks: Vec<Mark>,
     trade: Option<(u32, String, TradeSide, TradeSide)>,
     quests: Vec<Quest>,
+    /// `#v6 V` で受けている途中の色違いの決まり
+    recolors: Vec<String>,
 
     eagle: EagleEyeAccum,
     mapset: Option<String>,
@@ -1291,6 +1298,17 @@ impl Parser {
                     dx,
                     dy,
                 });
+            }
+            return Vec::new();
+        }
+        if let Some(rest) = text.strip_prefix("#v6 V ") {
+            if rest.trim() == "." {
+                return vec![Event::Recolors {
+                    rules: std::mem::take(&mut self.recolors),
+                }];
+            }
+            if self.recolors.len() < MAX_LIST_LINES {
+                self.recolors.push(rest.trim().to_string());
             }
             return Vec::new();
         }
@@ -2306,6 +2324,17 @@ mod tests {
         p.feed(b"#v6 Q 2\tkind=main\ttitle=Well\ttext=Go");
         assert!(
             matches!(&p.feed(b"#v6 Q .")[..], [Event::Quests { quests }] if quests[0].title == "Wolf" && quests[0].text == "3/5" && quests[0].kind == "sub" && quests[1].kind == "main")
+        );
+        p.feed(b"#v6 V random t_fighterx hair armor");
+        p.feed(b"#v6 V name \"Aurex the dragon\" armor=#202020");
+        assert_eq!(
+            p.feed(b"#v6 V ."),
+            vec![Event::Recolors {
+                rules: vec![
+                    "random t_fighterx hair armor".into(),
+                    "name \"Aurex the dragon\" armor=#202020".into()
+                ]
+            }]
         );
         assert_eq!(
             p.feed(b"#v6 Y ask C0002 Bob"),

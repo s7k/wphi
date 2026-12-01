@@ -12,6 +12,7 @@ Philly フォルダを持たない利用者の為に、アプリへ同梱する�
 | `chara/sushi_*.bmp` | phi-client-web の `tools/sushi_gra/gen.py` で描き起こした絵 | MIT。PCGL の対象外 |
 | `chara/alnes_*.bmp` | このリポジトリで描き起こした絵 (Alnes の世界の採取の場、羊、依頼の掲示板、台座の聖剣、駱駝、蠍) | MIT。PCGL の対象外 |
 | `chara/wphi_sparkle.bmp` | WPHI で描いた絵 (魔法の演出の既定グラ。`tools/defaultAssets.py`) | MIT。PCGL の対象外 |
+| `chara/*.parts.png` | 同じ名前の `chara/*.bmp` の部位の塗り分け (髪、鎧、武器、虹彩)。`tools/partsMask.py` で下書きを作った。WPHI が色違いを作る時に使う (`src-tauri/src/recolor.rs`) | 元の絵と同じ PCGL (PCGL d項。元の絵から作った物) |
 | `ui/src/pcglItems.png` (このフォルダの外) | phi-client-web の `assets/items/items.png` をそのまま複写。床に落ちている物の絵 | PCGL |
 | `DefaultChip.bmp` | phi-client-web の `assets/chip/default.png` (汎用のマップチップ) を、左半分が絵・右半分がマスクの BMP に戻したもの。世界のマップチップが無い時に使う | PCGL |
 | `wphi/log.css` | WPHI で書いたログのスタイルシート | MIT |
