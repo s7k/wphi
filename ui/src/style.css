@@ -1067,6 +1067,31 @@ body {
   color: #000;
 }
 
+/* 強化のアイコンとゲージ (#v6 U)。残り 1 分を切ったらゲージを赤くする */
+.buff-badge {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  width: 18px;
+}
+
+.buff-gauge {
+  display: block;
+  width: 16px;
+  height: 3px;
+  background: rgb(0 0 0 / 35%);
+}
+
+.buff-gauge > span {
+  display: block;
+  height: 100%;
+  background: #3cb4ff;
+}
+
+.buff-badge.low .buff-gauge > span {
+  background: #ff5050;
+}
+
 /* 入力欄の外にフォーカスがある時は Philly の移動モード(EditBackgroundDisableColor = clBtnFace) */
 .input-line:not(:focus) {
   background: #d4d0c8;

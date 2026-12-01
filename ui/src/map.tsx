@@ -17,7 +17,7 @@ import { mouseDir, northFixTurn } from "./mouseDir.ts";
 import { addWalk, CHIP_SIZE, FLOOR_ITEMS_URL, MAP_TOP, selfPos, SLIDE_DELAY_MS, slideStep, timedWalk, viewArea, viewCover, viewFor, walkAt, walkDelay, type WalkSample } from "./mapRender";
 import { clampZoom, EXPERIMENT_EVENT, type Settings } from "./settings";
 import { MAP_HIDDEN_EVENT, MAP_LIST_EVENT, MAP_STATE_EVENT, PARTY_FOLLOW_EVENT, CHAR_ACTION_EVENT, type CharAction, PARTY_OPEN_EVENT, type CondEvent, type MapChar, type MapListAction, type MapState, type StatusEvent } from "./protocol";
-import { CondBadges, Compass, StatusPanel } from "./StatusPanel";
+import { BuffBadges, CondBadges, Compass, StatusPanel } from "./StatusPanel";
 import { hideOnClose, useImages, useScreenshot } from "./windowUtil";
 import { glideMoves, GLIDE_MS } from "./glide.ts";
 import { findChar, MAP_POP_EVENT, type Fx, type Pop, type PopKind } from "./mapPop.ts";
@@ -816,7 +816,7 @@ export function MapView(props: { embedded?: boolean; modern?: boolean }) {
       {/* main 窓の中では窓のタイトルに出せないので、地図の上に出す */}
       {props.embedded && !props.modern && <div className="map-title">{title}</div>}
       {props.modern && (
-        <ModernHud title={title} now={prevStatus.current.now} cond={state?.cond} dir={direction} northFix={northFix} show={hud} />
+        <ModernHud title={title} now={prevStatus.current.now} cond={state?.cond} buffs={state?.buffs} dir={direction} northFix={northFix} show={hud} />
       )}
       <div className="map-row">
         <div className="map-area" ref={mapArea}>
@@ -952,6 +952,7 @@ export function MapView(props: { embedded?: boolean; modern?: boolean }) {
       />
       <div className="map-status-bar">
         <CondBadges cond={state?.cond} />
+        <BuffBadges buffs={state?.buffs} />
       </div>
       </>
       )}
@@ -960,7 +961,7 @@ export function MapView(props: { embedded?: boolean; modern?: boolean }) {
 }
 
 /** モダンの左上の地名と HP・MP、右上の方角。文字は白に黒の縁取り(style.css の .modern-hud) */
-function ModernHud(props: { title: string; now?: StatusEvent; cond?: CondEvent; dir: number; northFix: boolean; show: string[] }) {
+function ModernHud(props: { title: string; now?: StatusEvent; cond?: CondEvent; buffs?: MapState["buffs"]; dir: number; northFix: boolean; show: string[] }) {
   const s = props.now;
   // HUD の下端を main-body に --hud-bottom で知らせる。看板の札はその下に出す。
   // 経験値や状態異常の印で HUD が伸びると、固定の位置の札が HUD の最下行に重なった (#170)
@@ -1020,6 +1021,7 @@ function ModernHud(props: { title: string; now?: StatusEvent; cond?: CondEvent; 
           </div>
         )}
         <CondBadges cond={props.cond} />
+        <BuffBadges buffs={props.buffs} />
       </div>
       {/* カバンとステータスのボタンと同じ丸に、ドット絵の針を描く。北固定でない地図は向きに合わせて回す */}
       <div className="modern-compass" title={props.northFix ? "北固定" : "回転"}>

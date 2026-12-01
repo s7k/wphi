@@ -164,6 +164,12 @@ pub enum Event {
         cd: u32,
         gcd: u32,
     },
+    /// `#v6 U 名前<TAB>left=秒<TAB>total=秒`。自分に掛かった強化の残り (秒)。left=0 は切れたか使い切った (phidm-v6 の protocol-v6.md「強化の残り」)
+    Buff {
+        name: String,
+        left: u32,
+        total: u32,
+    },
     /// `#ex-skill no wait=待ち` / `reason=`。技の予約を断られた。wait は残りの待ち (0.1 秒単位)
     SkillRefused {
         #[serde(skip_serializing_if = "Option::is_none")]
@@ -1361,6 +1367,22 @@ impl Parser {
             }
             return Vec::new();
         }
+        if let Some(rest) = text.strip_prefix("#v6 U ") {
+            let mut f = rest.split('\t');
+            let name = f.next().unwrap_or("").trim().to_string();
+            let (mut left, mut total) = (0, 0);
+            for kv in f {
+                match kv.trim().split_once('=') {
+                    Some(("left", v)) => left = v.parse().unwrap_or(0),
+                    Some(("total", v)) => total = v.parse().unwrap_or(0),
+                    _ => {}
+                }
+            }
+            if name.is_empty() {
+                return Vec::new();
+            }
+            return vec![Event::Buff { name, left, total }];
+        }
         if let Some(rest) = text.strip_prefix("#v6 W ") {
             return parse_wait(rest).into_iter().collect();
         }
@@ -2386,6 +2408,14 @@ mod tests {
                 no: 3,
                 cd: 840,
                 gcd: 20
+            }]
+        );
+        assert_eq!(
+            p.feed(b"#v6 U Save life\tleft=300\ttotal=300"),
+            vec![Event::Buff {
+                name: "Save life".into(),
+                left: 300,
+                total: 300
             }]
         );
         assert_eq!(

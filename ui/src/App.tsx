@@ -1199,6 +1199,14 @@ export function App() {
         if (session === activeRef.current && old?.exp !== ev.exp) syncMasterMenu();
         break;
       }
+      case "buff": {
+        // 強化のゲージ (#v6 U)。left=0 は切れたか使い切った
+        const buffs = { ...(s.buffs ?? {}) };
+        if (ev.left > 0) buffs[ev.name] = { until: Date.now() + ev.left * 1000, total: Math.max(ev.total, ev.left) * 1000 };
+        else delete buffs[ev.name];
+        s.buffs = buffs;
+        break;
+      }
       case "cond":
         s.cond = ev;
         // 盲目の間は、自分以外のマスが '/' で届く。道として予想しない
