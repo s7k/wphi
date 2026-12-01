@@ -5,7 +5,7 @@
 //! 絵の URL の `rc=` で渡す (ui/src/recolor.ts)。
 //!
 //! `rc` は `部位=指定` を `,` で並べた物。指定は 3 通り。
-//! - `r` と乱数 (`hair=r0.4231`): 部位の元の明るさの帯 (BANDS) の候補から選ぶ。明るさは元の絵のまま
+//! - `r` と乱数 (`hair=r0.4231`): 部位の色の系統 (髪・服等は明るさの帯 BANDS、武器は METAL、虹彩は EYE) から選ぶ。明るさは元の絵のまま
 //! - `h` と `色相(度):彩度` (`hair=h245:0.09`): 明るさは元の絵のまま、色相と彩度 (OKLCH の C) を替える
 //! - `c` と 6 桁の 16 進 (`hair=c6b4226`): その色の色相と彩度にし、明るさは部位の元の明るさから ±MAX_DL までで寄せる
 //!
@@ -79,9 +79,33 @@ const BANDS: [(f32, &[(f32, f32)]); 3] = [
     ),
 ];
 
-/// 部位の明るさ ml の帯から、乱数 r (0〜1) で候補を選ぶ (色相 ラジアン, 彩度)
-fn band_pick(ml: f32, r: f32) -> (f32, f32) {
-    let list = BANDS.iter().find(|(top, _)| ml < *top).unwrap().1;
+/// 武器の色の系統 (金属): 鋼、金、青銅、銅、黒鉄、青鋼。明るさは元のまま
+const METAL: &[(f32, f32)] = &[
+    (260.0, 0.02),
+    (85.0, 0.12),
+    (60.0, 0.09),
+    (45.0, 0.1),
+    (286.0, 0.008),
+    (240.0, 0.05),
+];
+/// 虹彩の色の系統: 青、緑、琥珀、赤、紫、灰
+const EYE: &[(f32, f32)] = &[
+    (245.0, 0.12),
+    (150.0, 0.12),
+    (75.0, 0.12),
+    (25.0, 0.15),
+    (305.0, 0.12),
+    (260.0, 0.02),
+];
+
+/// 部位 part の色の系統から、乱数 r (0〜1) で候補を選ぶ (色相 ラジアン, 彩度)。
+/// 髪・鎧・服・羽根は部位の明るさ ml の帯 (BANDS)、武器は金属、虹彩は目の色
+fn band_pick(part: &str, ml: f32, r: f32) -> (f32, f32) {
+    let list = match part {
+        "weapon" => METAL,
+        "eye" => EYE,
+        _ => BANDS.iter().find(|(top, _)| ml < *top).unwrap().1,
+    };
     let (h, c) = list[((r.clamp(0.0, 0.999_999) * list.len() as f32) as usize).min(list.len() - 1)];
     (h.to_radians(), c)
 }
@@ -140,7 +164,7 @@ pub fn apply(img: &mut RgbaImage, mask: &RgbaImage, rc: &str) {
         let (tl, tc, th) = match spec {
             Spec::Hue(h, c) => (ml, c, h),
             Spec::Random(r) => {
-                let (h, c) = band_pick(ml, r);
+                let (h, c) = band_pick(part, ml, r);
                 (ml, c, h)
             }
             Spec::Color(c) => {
@@ -292,8 +316,21 @@ mod tests {
     /// r の指定は部位の明るさの帯で候補を替える (黒い髪は暗い帯、金髪は明るい帯)
     #[test]
     fn random_picks_from_lightness_band() {
-        assert_eq!(band_pick(0.25, 0.0).0, 52f32.to_radians(), "暗い帯の先頭は焦げ茶");
-        assert_eq!(band_pick(0.84, 0.0).0, 350f32.to_radians(), "明るい帯の先頭は桃");
+        assert_eq!(
+            band_pick("hair", 0.25, 0.0).0,
+            52f32.to_radians(),
+            "暗い帯の先頭は焦げ茶"
+        );
+        assert_eq!(
+            band_pick("hair", 0.84, 0.0).0,
+            350f32.to_radians(),
+            "明るい帯の先頭は桃"
+        );
+        assert_eq!(
+            band_pick("weapon", 0.84, 0.0).0,
+            260f32.to_radians(),
+            "武器は金属の色 (鋼)"
+        );
         let mut img = RgbaImage::from_pixel(1, 1, Rgba([30, 30, 34, 255]));
         apply(
             &mut img,

@@ -1,83 +1,34 @@
 /**
- * キャラグラの色違い。世界の決まり (#v6 V、phidm-v6 の phi.swt の `:V`) から、キャラの名前とグラごとに
- * 部位の色を決め、絵の URL の rc= にする。絵を作るのは src-tauri/src/recolor.rs (明るさは元の絵のまま、色相と彩度を替える)。
+ * キャラグラの色違い。世界が許していれば (#v6 V on、phidm-v6 の phi.td の `:U CV`)、キャラの名前から部位ごとの乱数を決め、
+ * 絵の URL の rc= にする。どの色にするかは絵を作る側 (src-tauri/src/recolor.rs) が部位の色の系統から選ぶ
+ * (髪・鎧・服・羽根は元の明るさの帯、武器は金属、虹彩は目の色)。塗り分けに無い部位は何もしない。
  *
- * - `random <グラ> <部位>...`: そのグラのキャラは、名前と部位から作る乱数で部位の色を選ぶ。既定の候補は部位の元の明るさの帯で
- *   替わり (暗い髪は焦げ茶・濃紺・えんじ等、金髪は桃・空色等)、絵を作る側 (recolor.rs の BANDS) が選ぶ。
- *   `<部位>=#rrggbb,#rrggbb,...` と書くと、その候補の中から選ぶ (色相と彩度を使い、明るさは元の絵から ±0.25 まで)
- * - `name "<名前>" <部位>=#rrggbb ...`: その名前のキャラの部位を指定の色にする。random より先に使う
- *
- * 乱数は「名前 + 部位」の FNV-1a を種にした xorshift。同じ名前ならどのクライアントでも同じ色になり、部位を足しても
- * 他の部位の色は変わらない。式や BANDS の並びを変えると全員の色が変わるので変えない
+ * 乱数は「名前 + 部位」の FNV-1a を種にした xorshift。同じ名前ならどのクライアントでも、入り直しても同じ色になる。
+ * 式や recolor.rs の候補の並びを変えると全員の色が変わるので変えない。仕組みと作り方は docs/06-recolor.md
  */
 
-const PARTS = ["hair", "armor", "weapon", "eye", "wing", "cloth"];
+const PARTS = ["hair", "armor", "cloth", "weapon", "wing", "eye"];
 const MASK64 = (1n << 64n) - 1n;
 
-/** random の部位。colors があればその候補から選ぶ */
-type RandomPart = { part: string; colors?: string[] };
-type Rule = { kind: "random"; gra: string; parts: RandomPart[] } | { kind: "name"; name: string; colors: Record<string, string> };
-
-/** #v6 V の行を決まりにする。読めない行は捨てる */
-export function parseRecolors(lines: string[]): Rule[] {
-  const out: Rule[] = [];
-  for (const line of lines) {
-    const random = /^random\s+(\S+)\s+(.+)$/.exec(line);
-    if (random) {
-      const parts = random[2].split(/\s+/).flatMap((tok): RandomPart[] => {
-        const [part, list] = tok.split("=");
-        if (!PARTS.includes(part)) return [];
-        const colors = list?.split(",").map((c) => c.replace(/^#/, "").toLowerCase()).filter((c) => /^[0-9a-f]{6}$/.test(c));
-        return [{ part, ...(colors?.length ? { colors } : {}) }];
-      });
-      out.push({ kind: "random", gra: random[1].toLowerCase(), parts });
-      continue;
-    }
-    const name = /^name\s+"([^"]+)"\s+(.+)$/.exec(line);
-    if (name) {
-      const colors: Record<string, string> = {};
-      for (const kv of name[2].split(/\s+/)) {
-        const m = /^(\w+)=#?([0-9a-fA-F]{6})$/.exec(kv);
-        if (m && PARTS.includes(m[1])) colors[m[1]] = m[2].toLowerCase();
-      }
-      out.push({ kind: "name", name: name[1], colors });
-    }
-  }
-  return out;
-}
-
-/** 種の文字列から作る乱数の列 (0〜1) */
-function nameRandom(name: string): () => number {
+/** 種の文字列から 0〜1 の乱数を 1 つ作る */
+function seedRandom(seed: string): number {
   let h = 0xcbf29ce484222325n;
-  for (const b of new TextEncoder().encode(name)) h = ((h ^ BigInt(b)) * 0x100000001b3n) & MASK64;
-  return () => {
-    h ^= (h << 13n) & MASK64;
-    h ^= h >> 7n;
-    h ^= (h << 17n) & MASK64;
-    return Number(h >> 11n) / 2 ** 53;
-  };
+  for (const b of new TextEncoder().encode(seed)) h = ((h ^ BigInt(b)) * 0x100000001b3n) & MASK64;
+  h ^= (h << 13n) & MASK64;
+  h ^= h >> 7n;
+  h ^= (h << 17n) & MASK64;
+  return Number(h >> 11n) / 2 ** 53;
 }
 
-/** キャラの名前とグラから rc= の値を作る。色違いが無ければ "" */
-export function recolorParam(rules: Rule[], name: string, gra: string): string {
-  const spec: Record<string, string> = {};
-  const random = rules.find((r) => r.kind === "random" && r.gra === gra.toLowerCase());
-  if (random?.kind === "random" && name) {
-    for (const { part, colors } of random.parts) {
-      const r = nameRandom(`${name}\u0000${part}`)();
-      // 候補を書かなければ、部位の明るさの帯の候補から絵を作る側 (src-tauri/src/recolor.rs の BANDS) が選ぶ
-      spec[part] = colors ? `c${colors[Math.floor(r * colors.length)]}` : `r${r.toFixed(6)}`;
-    }
-  }
-  for (const r of rules) if (r.kind === "name" && r.name === name) for (const [part, c] of Object.entries(r.colors)) spec[part] = `c${c}`;
-  return Object.entries(spec)
-    .map(([p, v]) => `${p}=${v}`)
-    .join(",");
+/** キャラの名前から rc= の値を作る。名前が無ければ "" */
+export function recolorParam(name: string): string {
+  if (!name) return "";
+  return PARTS.map((part) => `${part}=r${seedRandom(`${name}\u0000${part}`).toFixed(6)}`).join(",");
 }
 
-/** 地図の窓が使う今の世界の決まり (地図の状態 MapState.recolors が変わる度に入れ替える) */
-let current: Rule[] = [];
+/** 今の世界が色違いを許しているか (地図の状態 MapState.recolors が変わる度に入れ替える) */
+let enabled = false;
 export function setRecolors(lines: string[] | undefined) {
-  current = parseRecolors(lines ?? []);
+  enabled = (lines ?? []).includes("on");
 }
-export const recolorFor = (name: string, gra: string) => recolorParam(current, name, gra);
+export const recolorFor = (name: string, _gra: string) => (enabled ? recolorParam(name) : "");

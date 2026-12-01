@@ -179,8 +179,13 @@ BANDS = [
 ]
 
 
-def band_pick(ml, r):
-    lst = next(l for top, l in BANDS if ml < top)
+# 武器 (金属) と虹彩 (目の色) の候補。recolor.rs の METAL と EYE と同じ並び
+METAL = [(260, 0.02), (85, 0.12), (60, 0.09), (45, 0.1), (286, 0.008), (240, 0.05)]
+EYE = [(245, 0.12), (150, 0.12), (75, 0.12), (25, 0.15), (305, 0.12), (260, 0.02)]
+
+
+def band_pick(ml, r, part="hair"):
+    lst = METAL if part == "weapon" else EYE if part == "eye" else next(l for top, l in BANDS if ml < top)
     return lst[min(len(lst) - 1, int(r * len(lst)))]
 
 
@@ -199,7 +204,7 @@ def name_specs(name, parts, palettes=None):
     """名前から部位ごとの指定を決める。palettes の部位は候補の色 ("color", RGB)、他は明るさの帯から選ぶ乱数 ("rand", r)"""
     out = {}
     for part in parts:
-        r = name_random(f"{name}\0{part}")
+        r = float(f"{name_random(f'{name}\0{part}'):.6f}")
         cands = (palettes or {}).get(part)
         out[part] = ("color", cands[int(r * len(cands))]) if cands else ("rand", r)
     return out
@@ -455,7 +460,7 @@ def ok_target(src, mask, part, target, max_dl=0.25):
     ml = sum(v[0] for v in labs.values()) / len(pts)
     mc = sum(math.hypot(v[1], v[2]) for v in labs.values()) / len(pts)
     if target[0] == "rand":
-        h, c = band_pick(ml, target[1])
+        h, c = band_pick(ml, target[1], part)
         tL, tC, th = ml, c, math.radians(h)
     elif target[0] == "hue":
         tL, tC, th = ml, target[2], math.radians(target[1])
@@ -582,7 +587,7 @@ def main():
         sheet = Image.new("RGBA", (18 * (len(names) + 1), 32), (255, 255, 255, 255))
         sheet.paste(src.convert("RGBA").crop(frame), (0, 0))
         for i, nm in enumerate(names):
-            img = apply_ok(src, mask, name_specs(nm, ["hair", "armor", "weapon"]))
+            img = apply_ok(src, mask, name_specs(nm, ["hair", "armor", "cloth", "weapon", "wing", "eye"]))
             sheet.paste(img.crop(frame), (18 * (i + 1), 0))
         (ROOT / "out").mkdir(exist_ok=True)
         sheet.resize((sheet.width * 6, sheet.height * 6), Image.NEAREST).save(ROOT / f"out/random-{name}.png")
