@@ -24,3 +24,11 @@ test("名前の指定は random より先に使い、知らない部位は捨て
   assert.equal(recolorParam(rules, "Aurex the dragon", "t_dragonw"), "armor=c202020");
   assert.match(recolorParam(rules, "Aurex the dragon", "t_fighterx"), /armor=c202020/);
 });
+
+test("部位に候補の色を書くと、その中から選ぶ", () => {
+  const sea = parseRecolors(["random tak_mermaid hair=#3a8fb0,#2A6A90 armor=#zzz"]);
+  for (const n of ["Aria the siren", "Lorelei the siren", "Melody the siren", "Echo the siren"]) {
+    const rc = recolorParam(sea, n, "tak_mermaid");
+    assert.match(rc, /^hair=c(3a8fb0|2a6a90),armor=f/, rc);
+  }
+});

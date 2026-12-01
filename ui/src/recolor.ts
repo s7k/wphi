@@ -2,7 +2,8 @@
  * キャラグラの色違い。世界の決まり (#v6 V、phidm-v6 の phi.swt の `:V`) から、キャラの名前とグラごとに
  * 部位のフィルタを決め、絵の URL の rc= にする。絵を作るのは src-tauri/src/recolor.rs。
  *
- * - `random <グラ> <部位>...`: そのグラのキャラは、名前から作る乱数で部位の色を変える。髪は HAIR_COLORS から選び、他の部位は色相・彩度・明るさを回す
+ * - `random <グラ> <部位>...`: そのグラのキャラは、名前から作る乱数で部位の色を変える。髪は HAIR_COLORS から選び、他の部位は色相・彩度・明るさを回す。
+ *   `<部位>=#rrggbb,#rrggbb,...` と書くと、その候補の中から選ぶ (人魚の髪を海の色にする等)
  * - `name "<名前>" <部位>=#rrggbb ...`: その名前のキャラの部位を指定の色にする。random より先に使う
  *
  * 乱数は名前の FNV-1a を種にした xorshift。同じ名前ならどのクライアントでも同じ色になる。tools/partsMask.py の name_filters と同じ式で、
@@ -14,7 +15,9 @@ const HAIR_COLORS = ["2a2522", "4a3020", "6b4226", "8a3b1e", "a02a1a", "c06a28",
 const PARTS = ["hair", "armor", "weapon", "eye"];
 const MASK64 = (1n << 64n) - 1n;
 
-type Rule = { kind: "random"; gra: string; parts: string[] } | { kind: "name"; name: string; colors: Record<string, string> };
+/** random の部位。colors があればその候補から選ぶ */
+type RandomPart = { part: string; colors?: string[] };
+type Rule = { kind: "random"; gra: string; parts: RandomPart[] } | { kind: "name"; name: string; colors: Record<string, string> };
 
 /** #v6 V の行を決まりにする。読めない行は捨てる */
 export function parseRecolors(lines: string[]): Rule[] {
@@ -22,7 +25,13 @@ export function parseRecolors(lines: string[]): Rule[] {
   for (const line of lines) {
     const random = /^random\s+(\S+)\s+(.+)$/.exec(line);
     if (random) {
-      out.push({ kind: "random", gra: random[1].toLowerCase(), parts: random[2].split(/\s+/).filter((p) => PARTS.includes(p)) });
+      const parts = random[2].split(/\s+/).flatMap((tok): RandomPart[] => {
+        const [part, list] = tok.split("=");
+        if (!PARTS.includes(part)) return [];
+        const colors = list?.split(",").map((c) => c.replace(/^#/, "").toLowerCase()).filter((c) => /^[0-9a-f]{6}$/.test(c));
+        return [{ part, ...(colors?.length ? { colors } : {}) }];
+      });
+      out.push({ kind: "random", gra: random[1].toLowerCase(), parts });
       continue;
     }
     const name = /^name\s+"([^"]+)"\s+(.+)$/.exec(line);
@@ -56,8 +65,9 @@ export function recolorParam(rules: Rule[], name: string, gra: string): string {
   const random = rules.find((r) => r.kind === "random" && r.gra === gra.toLowerCase());
   if (random?.kind === "random" && name) {
     const rnd = nameRandom(name);
-    for (const part of random.parts) {
-      if (part === "hair") spec[part] = `c${HAIR_COLORS[Math.floor(rnd() * HAIR_COLORS.length)]}`;
+    for (const { part, colors } of random.parts) {
+      const list = colors ?? (part === "hair" ? HAIR_COLORS : undefined);
+      if (list) spec[part] = `c${list[Math.floor(rnd() * list.length)]}`;
       else spec[part] = `f${rnd().toFixed(4)}:${(0.6 + rnd() * 0.8).toFixed(4)}:${((rnd() - 0.5) * 0.3).toFixed(4)}`;
     }
   }

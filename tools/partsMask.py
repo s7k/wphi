@@ -220,7 +220,7 @@ HAIR_COLORS = [
 ]
 
 
-def name_filters(name, parts):
+def name_filters(name, parts, palettes=None):
     """名前から部位ごとのフィルタ (色相の回転 0〜1、彩度の倍率、明るさのずらし) を決める。同じ名前なら同じ値
     (WPHI の src-tauri/src/assets.rs の name_filters と同じ。乱数は名前の FNV-1a を種にした xorshift)"""
     h = 0xCBF29CE484222325
@@ -234,9 +234,10 @@ def name_filters(name, parts):
             h ^= h >> 7
             h ^= (h << 17) & 0xFFFFFFFFFFFFFFFF
             return (h >> 11) / float(1 << 53)
-        if part == "hair":
-            # 髪は候補の色へのフィルタ (部位の平均の色から、その色への差を掛ける)
-            out[part] = ("color", HAIR_COLORS[int(rnd() * len(HAIR_COLORS))])
+        cands = (palettes or {}).get(part) or (HAIR_COLORS if part == "hair" else None)
+        if cands:
+            # 候補の色へのフィルタ (部位の平均の色から、その色への差を掛ける)。髪の既定は HAIR_COLORS
+            out[part] = ("color", cands[int(rnd() * len(cands))])
         else:
             out[part] = (rnd(), 0.6 + rnd() * 0.8, (rnd() - 0.5) * 0.3)
     return out
@@ -273,6 +274,67 @@ def apply_filters(src, mask, filters):
     return out
 
 
+def in_hue(h, lo, hi):
+    """色相 h が lo〜hi (度) にあるか。lo > hi は 0 度を跨ぐ範囲"""
+    return lo <= h <= hi if lo <= hi else h >= lo or h <= hi
+
+
+# 絵ごとの下書きの決め方 (t_fighterx 以外)。部位ごとに (色相の範囲, 彩度の下限, 彩度の上限, 明るさの下限, 頭だけか)。
+# "gray" は無彩色 (彩度 0.15 未満)。frames は塗るコマの列 (大きいコマが別の姿の絵は 0 と 1 だけ)
+CONFIGS = {
+    "t_sister": {"armor": ("gray", None, None, 0.12, False)},
+    "t_magiciane": {"armor": ((320, 30), 0.4, 1, 0.15, False), "weapon": ("gray", None, None, 0.12, False)},
+    "t_elf": {"hair": ((270, 340), 0.2, 1, 0.3, True), "armor": ((70, 170), 0.25, 1, 0.15, False)},
+    "tak_mermaid": {"hair": ((170, 215), 0.08, 1, 0.3, True)},
+}
+
+
+def draft_config(img, cfg, frames=(0, 1, 2, 3)):
+    """CONFIGS の決め方で塗る。髪の色の塊のうち 3 ドット以下の小さい物は目 (eye) として残す (人魚は目も髪も水色)"""
+    w, h = img.size
+    px = img.load()
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    o = out.load()
+    parts = {}
+    for y in range(min(h, ROWS * FRAME_H)):
+        for x in range(w):
+            c = px[x, y]
+            if c == TEAL or frame_of(x, y)[0] - 1 not in frames:
+                continue
+            hh, ss, vv = hsv(c)
+            if vv >= 0.97 and ss < 0.1:
+                continue  # 白目と光
+            for part, (hue, smin, smax, vmin, head) in cfg.items():
+                if head and y % FRAME_H >= HEAD_ROWS:
+                    continue
+                if vv < vmin:
+                    continue
+                ok = ss < 0.15 if hue == "gray" else in_hue(hh, *hue) and smin <= ss <= smax
+                if ok:
+                    parts[x, y] = part
+                    break
+    # 小さい髪の塊は目
+    seen = set()
+    for start, part in list(parts.items()):
+        if part != "hair" or start in seen:
+            continue
+        blob, q = [], [start]
+        seen.add(start)
+        while q:
+            x, y = q.pop()
+            blob.append((x, y))
+            for n in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if n not in seen and parts.get(n) == "hair" and frame_of(*n) == frame_of(*start):
+                    seen.add(n)
+                    q.append(n)
+        if len(blob) <= 3:
+            for p in blob:
+                parts[p] = "eye"
+    for (x, y), part in parts.items():
+        o[x, y] = PARTS[part]
+    return out
+
+
 def main():
     name = sys.argv[1]
     src = Image.open(CHARA / f"{name}.bmp").convert("RGB")
@@ -281,7 +343,7 @@ def main():
         print(f"{dst} がある。直した物を消さない様に作らない (--force で上書き)")
         mask = Image.open(dst).convert("RGBA")
     else:
-        mask = draft(src)
+        mask = draft_config(src, CONFIGS[name]) if name in CONFIGS else draft(src)
         mask.save(dst)
         print(f"{dst} を作った")
     if "--preview" in sys.argv:
