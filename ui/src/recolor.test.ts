@@ -10,7 +10,7 @@ const rules = parseRecolors([
 
 test("random のグラは名前ごとに決まった色違いになり、他のグラは変えない", () => {
   const a = recolorParam(rules, "Gareth the warrior", "T_FighterX");
-  assert.match(a, /^hair=h\d+:[\d.]+,armor=h\d+:[\d.]+,weapon=h\d+:[\d.]+$/);
+  assert.match(a, /^hair=r0\.\d{6},armor=r0\.\d{6},weapon=r0\.\d{6}$/);
   assert.equal(recolorParam(rules, "Gareth the warrior", "t_fighterx"), a, "同じ名前は同じ");
   assert.notEqual(recolorParam(rules, "Brann the warrior", "t_fighterx"), a);
   assert.equal(recolorParam(rules, "Gareth the warrior", "t_sister"), "");
@@ -34,6 +34,6 @@ test("部位に候補の色を書くと、その中から選ぶ", () => {
   const sea = parseRecolors(["random tak_mermaid hair=#3a8fb0,#2A6A90 armor=#zzz"]);
   for (const n of ["Aria the siren", "Lorelei the siren", "Melody the siren", "Echo the siren"]) {
     const rc = recolorParam(sea, n, "tak_mermaid");
-    assert.match(rc, /^hair=c(3a8fb0|2a6a90),armor=h/, rc);
+    assert.match(rc, /^hair=c(3a8fb0|2a6a90),armor=r/, rc);
   }
 });

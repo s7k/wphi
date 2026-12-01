@@ -4,7 +4,8 @@
 //! 塗り分けの下書きは tools/partsMask.py が作る。どの部位をどう変えるかは UI が世界の決まり (`#v6 V`) から決め、
 //! 絵の URL の `rc=` で渡す (ui/src/recolor.ts)。
 //!
-//! `rc` は `部位=指定` を `,` で並べた物。指定は 2 通り。
+//! `rc` は `部位=指定` を `,` で並べた物。指定は 3 通り。
+//! - `r` と乱数 (`hair=r0.4231`): 部位の元の明るさの帯 (BANDS) の候補から選ぶ。明るさは元の絵のまま
 //! - `h` と `色相(度):彩度` (`hair=h245:0.09`): 明るさは元の絵のまま、色相と彩度 (OKLCH の C) を替える
 //! - `c` と 6 桁の 16 進 (`hair=c6b4226`): その色の色相と彩度にし、明るさは部位の元の明るさから ±MAX_DL までで寄せる
 //!
@@ -30,9 +31,66 @@ const PARTS: [([u8; 3], &str); 6] = [
 /// `c` の指定で、明るさを部位の元の明るさからこれ以上離さない
 const MAX_DL: f32 = 0.25;
 
+/// `r` の指定で選ぶ候補 (色相 度, OKLCH の彩度)。部位の元の明るさ (OKLab の L の平均) の帯で替える。
+/// 暗い部位に淡い色、明るい部位に暗い色は合わない (docs/recolor.md)。並びを変えると全員の色が変わるので、足す時は後ろへ
+const BANDS: [(f32, &[(f32, f32)]); 3] = [
+    // 暗い (黒髪、黒い鎧): 焦げ茶、栗、濃紺、鉄紺、えんじ、深緑、紫紺、黒
+    (
+        0.45,
+        &[
+            (52.0, 0.05),
+            (41.0, 0.067),
+            (270.0, 0.071),
+            (266.0, 0.049),
+            (16.0, 0.108),
+            (161.0, 0.049),
+            (305.0, 0.078),
+            (286.0, 0.007),
+        ],
+    ),
+    // 中くらい (茶髪、色の付いた服): 茶、金茶、赤、青、青緑、緑、紫、灰
+    (
+        0.7,
+        &[
+            (60.0, 0.085),
+            (75.0, 0.1),
+            (25.0, 0.148),
+            (265.0, 0.135),
+            (195.0, 0.09),
+            (148.0, 0.125),
+            (310.0, 0.133),
+            (286.0, 0.012),
+        ],
+    ),
+    // 明るい (金髪、白い服): 桃、薄紫、空色、水色、薄緑、緑、金、銀、橙
+    (
+        f32::INFINITY,
+        &[
+            (350.0, 0.1),
+            (305.0, 0.1),
+            (245.0, 0.09),
+            (205.0, 0.09),
+            (150.0, 0.1),
+            (135.0, 0.13),
+            (85.0, 0.12),
+            (260.0, 0.015),
+            (55.0, 0.12),
+        ],
+    ),
+];
+
+/// 部位の明るさ ml の帯から、乱数 r (0〜1) で候補を選ぶ (色相 ラジアン, 彩度)
+fn band_pick(ml: f32, r: f32) -> (f32, f32) {
+    let list = BANDS.iter().find(|(top, _)| ml < *top).unwrap().1;
+    let (h, c) = list[((r.clamp(0.0, 0.999_999) * list.len() as f32) as usize).min(list.len() - 1)];
+    (h.to_radians(), c)
+}
+
 enum Spec {
     /// 色相 (ラジアン) と彩度。明るさは元のまま
     Hue(f32, f32),
+    /// 乱数 (0〜1)。部位の明るさの帯の候補 (BANDS) から選ぶ。明るさは元のまま
+    Random(f32),
     /// 目標の色 (sRGB 0〜1)
     Color([f32; 3]),
 }
@@ -45,6 +103,8 @@ fn parse(rc: &str) -> Vec<(&str, Spec)> {
             let spec = if let Some(hex) = v.strip_prefix('c') {
                 let n = u32::from_str_radix(hex, 16).ok().filter(|_| hex.len() == 6)?;
                 Spec::Color([(n >> 16) as u8, (n >> 8) as u8, n as u8].map(|c| c as f32 / 255.0))
+            } else if let Some(r) = v.strip_prefix('r') {
+                Spec::Random(r.parse::<f32>().ok()?)
             } else {
                 let (h, c) = v.strip_prefix('h')?.split_once(':')?;
                 Spec::Hue(h.parse::<f32>().ok()?.to_radians(), c.parse::<f32>().ok()?)
@@ -79,6 +139,10 @@ pub fn apply(img: &mut RgbaImage, mask: &RgbaImage, rc: &str) {
         let mc = labs.iter().map(|c| c[1].hypot(c[2])).sum::<f32>() / n;
         let (tl, tc, th) = match spec {
             Spec::Hue(h, c) => (ml, c, h),
+            Spec::Random(r) => {
+                let (h, c) = band_pick(ml, r);
+                (ml, c, h)
+            }
             Spec::Color(c) => {
                 let [l, a, b] = oklab(c);
                 (l.clamp(ml - MAX_DL, ml + MAX_DL), a.hypot(b), b.atan2(a))
@@ -223,6 +287,22 @@ mod tests {
         let h = a0[2].atan2(a0[1]).to_degrees().rem_euclid(360.0);
         assert!((200.0..290.0).contains(&h), "空色の色相 ({h})");
         assert_eq!(img.get_pixel(2, 0).0, [227, 163, 106, 255]);
+    }
+
+    /// r の指定は部位の明るさの帯で候補を替える (黒い髪は暗い帯、金髪は明るい帯)
+    #[test]
+    fn random_picks_from_lightness_band() {
+        assert_eq!(band_pick(0.25, 0.0).0, 52f32.to_radians(), "暗い帯の先頭は焦げ茶");
+        assert_eq!(band_pick(0.84, 0.0).0, 350f32.to_radians(), "明るい帯の先頭は桃");
+        let mut img = RgbaImage::from_pixel(1, 1, Rgba([30, 30, 34, 255]));
+        apply(
+            &mut img,
+            &RgbaImage::from_pixel(1, 1, Rgba([255, 0, 0, 255])),
+            "hair=r0.3",
+        );
+        let p = img.get_pixel(0, 0).0;
+        let l = lab_of(*img.get_pixel(0, 0))[0];
+        assert!(l < 0.4, "黒髪は暗いまま ({p:?}, L {l})");
     }
 
     /// c の指定は明るさを元から MAX_DL までしか動かさない (淡い色の部位を黒にしない)

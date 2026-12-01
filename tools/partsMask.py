@@ -3,6 +3,7 @@
 #
 #   python3 tools/partsMask.py t_fighterx            下書きを作る (resources/phi/chara/t_fighterx.parts.png)
 #   python3 tools/partsMask.py t_fighterx --preview  下書きを元の絵に重ねた確かめ用の絵も作る (out/parts-<名前>.png)
+#   python3 tools/partsMask.py t_mang --auto          絵ごとの規則を書かずに下書きを作る (draft_auto)
 #   python3 tools/partsMask.py t_fighterx --recolor hair=#6b4226 armor=#3050a0  色を掛けた見本を作る (out/recolor-<名前>.png)
 #
 # 下書きの決め方 (t_fighterx で合わせた。色の系統で部位を分ける):
@@ -170,8 +171,17 @@ def draft(img):
     return out
 
 
-# 既定の色相の候補 (度, OKLCH の彩度)。WPHI の ui/src/recolor.ts の HUES と同じ並び (変えると全員の色が変わる)
-HUES = [(350, 0.1), (305, 0.1), (245, 0.09), (205, 0.09), (150, 0.1), (135, 0.13), (85, 0.12), (260, 0.015), (55, 0.12)]
+# 部位の元の明るさ (OKLab の L の平均) の帯ごとの候補 (色相 度, 彩度)。WPHI の src-tauri/src/recolor.rs の BANDS と同じ並び
+BANDS = [
+    (0.45, [(52, 0.05), (41, 0.067), (270, 0.071), (266, 0.049), (16, 0.108), (161, 0.049), (305, 0.078), (286, 0.007)]),
+    (0.7, [(60, 0.085), (75, 0.1), (25, 0.148), (265, 0.135), (195, 0.09), (148, 0.125), (310, 0.133), (286, 0.012)]),
+    (9, [(350, 0.1), (305, 0.1), (245, 0.09), (205, 0.09), (150, 0.1), (135, 0.13), (85, 0.12), (260, 0.015), (55, 0.12)]),
+]
+
+
+def band_pick(ml, r):
+    lst = next(l for top, l in BANDS if ml < top)
+    return lst[min(len(lst) - 1, int(r * len(lst)))]
 
 
 def name_random(seed):
@@ -186,12 +196,12 @@ def name_random(seed):
 
 
 def name_specs(name, parts, palettes=None):
-    """名前から部位ごとの指定を決める。palettes の部位は候補の色 ("color", RGB)、他は HUES の ("hue", 度, 彩度)"""
+    """名前から部位ごとの指定を決める。palettes の部位は候補の色 ("color", RGB)、他は明るさの帯から選ぶ乱数 ("rand", r)"""
     out = {}
     for part in parts:
         r = name_random(f"{name}\0{part}")
         cands = (palettes or {}).get(part)
-        out[part] = ("color", cands[int(r * len(cands))]) if cands else ("hue",) + HUES[int(r * len(HUES))]
+        out[part] = ("color", cands[int(r * len(cands))]) if cands else ("rand", r)
     return out
 
 
@@ -444,7 +454,10 @@ def ok_target(src, mask, part, target, max_dl=0.25):
     labs = {p: oklab(o[p][:3]) for p in pts}
     ml = sum(v[0] for v in labs.values()) / len(pts)
     mc = sum(math.hypot(v[1], v[2]) for v in labs.values()) / len(pts)
-    if target[0] == "hue":
+    if target[0] == "rand":
+        h, c = band_pick(ml, target[1])
+        tL, tC, th = ml, c, math.radians(h)
+    elif target[0] == "hue":
         tL, tC, th = ml, target[2], math.radians(target[1])
     else:
         rgb = target[1] if target[0] == "color" else target
@@ -473,6 +486,71 @@ def apply_ok(src, mask, specs):
     return out
 
 
+def draft_auto(img):
+    """絵ごとの規則を書かずに作る下書き (--auto)。コマごとに、頭の上の一番多い色の系統を髪、体の行の一番多い系統を鎧、
+    2 番目 (体の 15% 以上) を服にする。肌 (暖色の明るい所)、輪郭 (暗い所)、虹彩 (鮮やかな青の小さな塊) は塗らない。
+    色の系統は OKLCH の色相を 30 度ずつに分け、彩度の低い物 (C < 0.03) は「灰」の 1 つにまとめる"""
+    import math
+    from collections import Counter
+
+    w, h = img.size
+    px = img.load()
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    o = out.load()
+
+    def info(c):
+        L, a, b = oklab(c)
+        return L, math.hypot(a, b), math.degrees(math.atan2(b, a)) % 360
+
+    def family(c):
+        L, C, hh = info(c)
+        return "gray" if C < 0.03 else int(hh // 30)
+
+    def is_skin(c):
+        hh, ss, vv = hsv(c)
+        return 10 <= hh <= 40 and 0.15 <= ss <= 0.65 and vv >= 0.55
+
+    def is_iris(c):
+        hh, ss, vv = hsv(c)
+        return 185 <= hh <= 260 and ss >= 0.45 and vv >= 0.45
+
+    parts = {}
+    for fi, fx in enumerate(FRAME_X):
+        fw = 16 if fx < 32 else 32
+        for fy in range(ROWS):
+            y0 = fy * FRAME_H
+            cells = [(x, y) for y in range(y0, y0 + FRAME_H) for x in range(fx, fx + fw)]
+            usable = {p for p in cells if px[p] != TEAL and info(px[p])[0] >= 0.2 and not is_skin(px[p])}
+            # 虹彩 (頭の小さな青い塊)
+            for p in [p for p in usable if p[1] - y0 < HEAD_ROWS and is_iris(px[p])]:
+                parts[p] = "eye"
+            crown = Counter(family(px[p]) for p in usable if p[1] - y0 < 9 and p not in parts)
+            if crown:
+                hair_f = crown.most_common(1)[0][0]
+                seeds = [p for p in usable if p[1] - y0 < 9 and family(px[p]) == hair_f and p not in parts]
+                q, seen = list(seeds), set(seeds)
+                while q:
+                    p = q.pop()
+                    parts[p] = "hair"
+                    for n in ((p[0] + 1, p[1]), (p[0] - 1, p[1]), (p[0], p[1] + 1), (p[0], p[1] - 1)):
+                        if n in usable and n not in seen and n not in parts and n[1] - y0 < HEAD_ROWS and family(px[n]) == hair_f:
+                            seen.add(n)
+                            q.append(n)
+            body = Counter(family(px[p]) for p in usable if p[1] - y0 >= 14 and p not in parts)
+            total = sum(body.values())
+            top = body.most_common(2)
+            for k, (fam, cnt) in enumerate(top):
+                if k == 1 and cnt < total * 0.15:
+                    break
+                part = "armor" if k == 0 else "cloth"
+                for p in usable:
+                    if p[1] - y0 >= 14 and p not in parts and family(px[p]) == fam:
+                        parts[p] = part
+    for (x, y), part in parts.items():
+        o[x, y] = PARTS[part]
+    return out
+
+
 def main():
     name = sys.argv[1]
     src = Image.open(CHARA / f"{name}.bmp").convert("RGB")
@@ -481,7 +559,12 @@ def main():
         print(f"{dst} がある。直した物を消さない様に作らない (--force で上書き)")
         mask = Image.open(dst).convert("RGBA")
     else:
-        mask = draft_config(src, CONFIGS[name], (0, 1) if name in SMALL_ONLY else (0, 1, 2, 3)) if name in CONFIGS else draft(src)
+        if "--auto" in sys.argv:
+            mask = draft_auto(src)
+        elif name in CONFIGS:
+            mask = draft_config(src, CONFIGS[name], (0, 1) if name in SMALL_ONLY else (0, 1, 2, 3))
+        else:
+            mask = draft(src)
         mask.save(dst)
         print(f"{dst} を作った")
     if "--preview" in sys.argv:
