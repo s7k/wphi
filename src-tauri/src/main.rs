@@ -653,7 +653,6 @@ fn is_app_url(url: &tauri::Url) -> bool {
     }
 }
 
-
 /// 設定フォルダ(characters.json と settings.json の置き場)を開く
 #[tauri::command]
 async fn open_config_dir(app: tauri::AppHandle) -> Result<(), String> {
