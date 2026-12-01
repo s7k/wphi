@@ -279,14 +279,24 @@ def in_hue(h, lo, hi):
     return lo <= h <= hi if lo <= hi else h >= lo or h <= hi
 
 
-# 絵ごとの下書きの決め方 (t_fighterx 以外)。部位ごとに (色相の範囲, 彩度の下限, 彩度の上限, 明るさの下限, 頭だけか)。
+# 絵ごとの下書きの決め方 (t_fighterx 以外)。部位ごとに (色相の範囲, 彩度の下限, 彩度の上限, 明るさの下限, 塗る行, [明るさの上限])。
+# 部位に決め方を list で並べると、どれかに当たれば塗る (灰色がかった茶髪等)。塗る行は True が頭 (上の 16 行)、"crown" が頭の上 (上の 9 行。顔の影を髪にしない)、"body" が体 (14 行目から)、False が全部。
 # "gray" は無彩色 (彩度 0.15 未満)。frames は塗るコマの列 (大きいコマが別の姿の絵は 0 と 1 だけ)
 CONFIGS = {
     "t_sister": {"armor": ("gray", None, None, 0.12, False)},
     "t_magiciane": {"armor": ((320, 30), 0.4, 1, 0.15, False), "weapon": ("gray", None, None, 0.12, False)},
     "t_elf": {"hair": ((270, 340), 0.2, 1, 0.3, True), "armor": ((70, 170), 0.25, 1, 0.15, False)},
     "tak_mermaid": {"hair": ((170, 215), 0.08, 1, 0.3, True)},
+    # 住人。茶髪は肌と同じ色相なので、肌より暗い所 (明るさの上限、6 つ目) だけを髪にする
+    "t_woman": {"hair": ((295, 355), 0.15, 1, 0.3, True), "armor": ((195, 265), 0.1, 1, 0.3, False)},
+    "t_man": {"hair": [((15, 45), 0.15, 0.75, 0.2, "crown", 0.55), ((0, 360), 0, 0.38, 0.25, "crown", 0.75)], "armor": ((180, 225), 0.2, 1, 0.15, False)},
+    "t_merchantx": {"hair": ((200, 265), 0.3, 1, 0.15, True), "armor": ((140, 200), 0.15, 1, 0.15, "body")},
+    "t_cook": {"hair": [((15, 45), 0.15, 0.75, 0.2, "crown", 0.55), ((0, 360), 0, 0.38, 0.25, "crown", 0.75)], "armor": ("gray", None, None, 0.12, False)},
+    "t_poporo": {"hair": ((38, 70), 0.3, 1, 0.2, True), "armor": ((35, 75), 0.3, 1, 0.2, False)},
+    "t_pirate": {"hair": ((195, 260), 0.3, 1, 0.2, True), "armor": ((290, 345), 0.3, 1, 0.15, False)},
 }
+# 大きいコマ (列 2・3) が小さいコマと別の姿の絵は、小さいコマだけを塗る
+SMALL_ONLY = {"t_cook", "t_poporo", "t_pirate"}
 
 
 def draft_config(img, cfg, frames=(0, 1, 2, 3)):
@@ -304,10 +314,13 @@ def draft_config(img, cfg, frames=(0, 1, 2, 3)):
             hh, ss, vv = hsv(c)
             if vv >= 0.97 and ss < 0.1:
                 continue  # 白目と光
-            for part, (hue, smin, smax, vmin, head) in cfg.items():
-                if head and y % FRAME_H >= HEAD_ROWS:
+            for part, rule in ((p, r) for p, rs in cfg.items() for r in (rs if isinstance(rs, list) else [rs])):
+                hue, smin, smax, vmin, head = rule[:5]
+                vmax = rule[5] if len(rule) > 5 else 1
+                row = y % FRAME_H
+                if (head is True and row >= HEAD_ROWS) or (head == "crown" and row >= 9) or (head == "body" and row < 14):
                     continue
-                if vv < vmin:
+                if not vmin <= vv <= vmax:
                     continue
                 ok = ss < 0.15 if hue == "gray" else in_hue(hh, *hue) and smin <= ss <= smax
                 if ok:
@@ -343,7 +356,7 @@ def main():
         print(f"{dst} がある。直した物を消さない様に作らない (--force で上書き)")
         mask = Image.open(dst).convert("RGBA")
     else:
-        mask = draft_config(src, CONFIGS[name]) if name in CONFIGS else draft(src)
+        mask = draft_config(src, CONFIGS[name], (0, 1) if name in SMALL_ONLY else (0, 1, 2, 3)) if name in CONFIGS else draft(src)
         mask.save(dst)
         print(f"{dst} を作った")
     if "--preview" in sys.argv:
