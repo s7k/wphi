@@ -75,7 +75,11 @@ pub fn apply(img: &mut RgbaImage, mask: &RgbaImage, rc: &str) {
                     let nh = if s < 0.12 { th } else { (h + th - mh).rem_euclid(1.0) };
                     let ns = if ms > 0.02 { ts * (s / ms).clamp(0.5, 1.5) } else { ts };
                     // 明るさは平均を指定の明るさへ、0 と 1 はそのまま (艶の白と影を残す)
-                    let nl = if l <= ml { l * tl / ml } else { tl + (l - ml) * (1.0 - tl) / (1.0 - ml).max(1e-6) };
+                    let nl = if l <= ml {
+                        l * tl / ml
+                    } else {
+                        tl + (l - ml) * (1.0 - tl) / (1.0 - ml).max(1e-6)
+                    };
                     [nh, nl, ns]
                 }
                 Spec::Filter(dh, ks, dl) => {
@@ -105,7 +109,11 @@ fn rgb_to_hls_f([r, g, b]: [f32; 3]) -> [f32; 3] {
         return [0.0, l, 0.0];
     }
     let d = max - min;
-    let s = if l <= 0.5 { d / (max + min) } else { d / (2.0 - max - min) };
+    let s = if l <= 0.5 {
+        d / (max + min)
+    } else {
+        d / (2.0 - max - min)
+    };
     let (rc, gc, bc) = ((max - r) / d, (max - g) / d, (max - b) / d);
     let h = if r == max {
         bc - gc
@@ -146,7 +154,13 @@ mod tests {
 
     #[test]
     fn hls_round_trip() {
-        for c in [[227u8, 163, 106], [0, 0, 0], [255, 255, 255], [76, 169, 218], [104, 93, 114]] {
+        for c in [
+            [227u8, 163, 106],
+            [0, 0, 0],
+            [255, 255, 255],
+            [76, 169, 218],
+            [104, 93, 114],
+        ] {
             let [h, l, s] = rgb_to_hls([c[0], c[1], c[2], 255]);
             assert_eq!(hls_to_rgb(h, l, s), c);
         }
@@ -160,7 +174,13 @@ mod tests {
             1 => Rgba([170, 116, 23, 255]),  // 暗い金
             _ => Rgba([227, 163, 106, 255]), // 肌 (塗らない)
         });
-        let mask = RgbaImage::from_fn(3, 1, |x, _| if x < 2 { Rgba([255, 0, 0, 255]) } else { Rgba([0, 0, 0, 0]) });
+        let mask = RgbaImage::from_fn(3, 1, |x, _| {
+            if x < 2 {
+                Rgba([255, 0, 0, 255])
+            } else {
+                Rgba([0, 0, 0, 0])
+            }
+        });
         apply(&mut img, &mask, "hair=c6b4226,bogus=c000000,armor=x");
         let [_, l0, _] = rgb_to_hls(img.get_pixel(0, 0).0);
         let [_, l1, _] = rgb_to_hls(img.get_pixel(1, 0).0);
@@ -169,7 +189,11 @@ mod tests {
         assert_eq!(img.get_pixel(2, 0).0, [227, 163, 106, 255]);
         // 色相の回転
         let mut img2 = RgbaImage::from_pixel(1, 1, Rgba([200, 50, 50, 255]));
-        apply(&mut img2, &RgbaImage::from_pixel(1, 1, Rgba([0, 255, 0, 255])), "weapon=f0.3333:1:0");
+        apply(
+            &mut img2,
+            &RgbaImage::from_pixel(1, 1, Rgba([0, 255, 0, 255])),
+            "weapon=f0.3333:1:0",
+        );
         let [h, _, _] = rgb_to_hls(img2.get_pixel(0, 0).0);
         assert!((h - 1.0 / 3.0).abs() < 0.01, "赤を 1/3 回すと緑");
     }

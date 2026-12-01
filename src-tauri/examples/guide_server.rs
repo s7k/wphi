@@ -12,12 +12,12 @@
 #[path = "../src/assets.rs"]
 #[allow(dead_code)]
 mod assets;
-#[path = "../src/recolor.rs"]
-#[allow(dead_code)]
-mod recolor;
 #[path = "../src/download.rs"]
 #[allow(dead_code)]
 mod download;
+#[path = "../src/recolor.rs"]
+#[allow(dead_code)]
+mod recolor;
 
 use std::{
     collections::HashMap,

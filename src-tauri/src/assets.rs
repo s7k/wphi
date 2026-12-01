@@ -89,7 +89,14 @@ impl Assets {
     /// `phi-asset://` のパスとクエリから PNG を返す。見つからなければ `None`。
     pub fn get(&self, kind: &str, query: &HashMap<String, String>) -> Option<Vec<u8>> {
         let q = |k: &str| query.get(k).map(String::as_str).unwrap_or("");
-        let key = format!("{kind}?{}&{}&{}&{}&{}", q("name"), q("gra"), q("code"), q("mapset"), q("rc"));
+        let key = format!(
+            "{kind}?{}&{}&{}&{}&{}",
+            q("name"),
+            q("gra"),
+            q("code"),
+            q("mapset"),
+            q("rc")
+        );
         if let Some(png) = self.cache.lock().unwrap().get(&key) {
             return Some(png.to_vec());
         }
@@ -108,7 +115,11 @@ impl Assets {
             .then(|| rel.strip_suffix(".bmp").map(|b| format!("{b}.parts.png")))
             .flatten()
             .and_then(|m| image::load_from_memory_with_format(&self.read(&m)?, ImageFormat::Png).ok());
-        let id = if mask.is_some() { format!("{rel}?{rc}") } else { rel.clone() };
+        let id = if mask.is_some() {
+            format!("{rel}?{rc}")
+        } else {
+            rel.clone()
+        };
         // ロックは変換の間は持たない(match の中で持ったまま insert すると止まる)
         let done = self.converted.lock().unwrap().get(&id).cloned();
         let png = match done {
@@ -119,8 +130,7 @@ impl Assets {
                 if let Some(mask) = &mask {
                     crate::recolor::apply(&mut img, &mask.to_rgba8(), rc);
                 }
-                img.write_to(&mut Cursor::new(&mut png), ImageFormat::Png)
-                    .ok()?;
+                img.write_to(&mut Cursor::new(&mut png), ImageFormat::Png).ok()?;
                 let png = Arc::new(png);
                 self.converted.lock().unwrap().insert(id, png.clone());
                 png
@@ -376,12 +386,22 @@ mod tests {
     #[test]
     fn recolors_only_with_parts_mask() {
         let a = bundled_only();
-        let get = |gra: &str, rc: &str| decode(&a.get("chara", &query(&[("gra", gra), ("code", "1"), ("rc", rc)])).unwrap());
+        let get = |gra: &str, rc: &str| {
+            decode(
+                &a.get("chara", &query(&[("gra", gra), ("code", "1"), ("rc", rc)]))
+                    .unwrap(),
+            )
+        };
         let plain = get("t_fighterx", "");
         let brown = get("t_fighterx", "hair=c6b4226");
         assert_ne!(plain, brown);
         // 透明のドットは変わらない
-        assert!(plain.pixels().zip(brown.pixels()).all(|(p, q)| (p.0[3] == 0) == (q.0[3] == 0)));
+        assert!(
+            plain
+                .pixels()
+                .zip(brown.pixels())
+                .all(|(p, q)| (p.0[3] == 0) == (q.0[3] == 0))
+        );
         assert_eq!(get("t_man", ""), get("t_man", "hair=c6b4226"));
     }
 
