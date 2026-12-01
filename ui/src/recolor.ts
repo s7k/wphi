@@ -1,18 +1,28 @@
 /**
  * キャラグラの色違い。世界の決まり (#v6 V、phidm-v6 の phi.swt の `:V`) から、キャラの名前とグラごとに
- * 部位のフィルタを決め、絵の URL の rc= にする。絵を作るのは src-tauri/src/recolor.rs。
+ * 部位の色を決め、絵の URL の rc= にする。絵を作るのは src-tauri/src/recolor.rs (明るさは元の絵のまま、色相と彩度を替える)。
  *
- * - `random <グラ> <部位>...`: そのグラのキャラは、名前から作る乱数で部位の色を変える。髪は HAIR_COLORS から選び、他の部位は色相・彩度・明るさを回す。
- *   `<部位>=#rrggbb,#rrggbb,...` と書くと、その候補の中から選ぶ (人魚の髪を海の色にする等)
+ * - `random <グラ> <部位>...`: そのグラのキャラは、名前と部位から作る乱数で部位の色を選ぶ。既定の候補は HUES の色相。
+ *   `<部位>=#rrggbb,#rrggbb,...` と書くと、その候補の中から選ぶ (色相と彩度を使い、明るさは元の絵から ±0.25 まで)
  * - `name "<名前>" <部位>=#rrggbb ...`: その名前のキャラの部位を指定の色にする。random より先に使う
  *
- * 乱数は名前の FNV-1a を種にした xorshift。同じ名前ならどのクライアントでも同じ色になる。tools/partsMask.py の name_filters と同じ式で、
- * 変えると全員の色が変わるので変えない
+ * 乱数は「名前 + 部位」の FNV-1a を種にした xorshift。同じ名前ならどのクライアントでも同じ色になり、部位を足しても
+ * 他の部位の色は変わらない。式や HUES の並びを変えると全員の色が変わるので変えない
  */
 
-/** 髪の色の候補 (黒、焦げ茶、茶、赤茶、赤、橙がかった赤毛、金、灰がかった茶、銀) */
-const HAIR_COLORS = ["2a2522", "4a3020", "6b4226", "8a3b1e", "a02a1a", "c06a28", "d8b050", "7a6a5a", "c8c8d0"];
-const PARTS = ["hair", "armor", "weapon", "eye"];
+/** 既定の色相の候補 (度, OKLCH の彩度)。淡い色のキャラは淡いまま、現実離れした色も選ぶ (茶色は肌と近く合わせにくかった) */
+const HUES: [number, number][] = [
+  [350, 0.1], // 桃
+  [305, 0.1], // 薄紫
+  [245, 0.09], // 空色
+  [205, 0.09], // 水色
+  [150, 0.1], // 薄緑
+  [135, 0.13], // 緑
+  [85, 0.12], // 金
+  [260, 0.015], // 銀
+  [55, 0.12], // 橙
+];
+const PARTS = ["hair", "armor", "weapon", "eye", "wing", "cloth"];
 const MASK64 = (1n << 64n) - 1n;
 
 /** random の部位。colors があればその候補から選ぶ */
@@ -47,7 +57,7 @@ export function parseRecolors(lines: string[]): Rule[] {
   return out;
 }
 
-/** 名前から作る乱数の列 (0〜1) */
+/** 種の文字列から作る乱数の列 (0〜1) */
 function nameRandom(name: string): () => number {
   let h = 0xcbf29ce484222325n;
   for (const b of new TextEncoder().encode(name)) h = ((h ^ BigInt(b)) * 0x100000001b3n) & MASK64;
@@ -64,11 +74,13 @@ export function recolorParam(rules: Rule[], name: string, gra: string): string {
   const spec: Record<string, string> = {};
   const random = rules.find((r) => r.kind === "random" && r.gra === gra.toLowerCase());
   if (random?.kind === "random" && name) {
-    const rnd = nameRandom(name);
     for (const { part, colors } of random.parts) {
-      const list = colors ?? (part === "hair" ? HAIR_COLORS : undefined);
-      if (list) spec[part] = `c${list[Math.floor(rnd() * list.length)]}`;
-      else spec[part] = `f${rnd().toFixed(4)}:${(0.6 + rnd() * 0.8).toFixed(4)}:${((rnd() - 0.5) * 0.3).toFixed(4)}`;
+      const r = nameRandom(`${name}\u0000${part}`)();
+      if (colors) spec[part] = `c${colors[Math.floor(r * colors.length)]}`;
+      else {
+        const [h, c] = HUES[Math.floor(r * HUES.length)];
+        spec[part] = `h${h}:${c}`;
+      }
     }
   }
   for (const r of rules) if (r.kind === "name" && r.name === name) for (const [part, c] of Object.entries(r.colors)) spec[part] = `c${c}`;

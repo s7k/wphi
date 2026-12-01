@@ -402,7 +402,7 @@ mod tests {
                 .zip(brown.pixels())
                 .all(|(p, q)| (p.0[3] == 0) == (q.0[3] == 0))
         );
-        assert_eq!(get("t_man", ""), get("t_man", "hair=c6b4226"));
+        assert_eq!(get("t_dog", ""), get("t_dog", "hair=c6b4226"));
     }
 
     /// フォルダの中身は一度だけ読み、大文字と小文字を無視して探す(#60)

@@ -1,28 +1,40 @@
-//! キャラグラの色違い。絵の部位 (髪、鎧、武器、虹彩) に色のフィルタを掛ける。元の絵は変えない。
+//! キャラグラの色違い。絵の部位 (髪、鎧、武器、虹彩、羽根、服) の色を替える。元の絵は変えない。
 //!
-//! 部位は絵と同じ大きさの塗り分け `chara/<グラ>.parts.png` で決める (赤が髪、青が鎧、緑が武器、黄が虹彩。透明は変えない)。
+//! 部位は絵と同じ大きさの塗り分け `chara/<グラ>.parts.png` で決める (赤が髪、青が鎧、緑が武器、黄が虹彩、紫が羽根、水色が服。透明は変えない)。
 //! 塗り分けの下書きは tools/partsMask.py が作る。どの部位をどう変えるかは UI が世界の決まり (`#v6 V`) から決め、
 //! 絵の URL の `rc=` で渡す (ui/src/recolor.ts)。
 //!
 //! `rc` は `部位=指定` を `,` で並べた物。指定は 2 通り。
-//! - `c` と 6 桁の 16 進 (`hair=c6b4226`): その色へのフィルタ。部位の平均の色から指定の色への差を、各ドットに掛ける
-//! - `f` と `色相:彩度:明るさ` (`armor=f0.25:1.1:-0.05`): 色相を回し (0〜1 で 1 周)、彩度に倍率を掛け、明るさをずらす
+//! - `h` と `色相(度):彩度` (`hair=h245:0.09`): 明るさは元の絵のまま、色相と彩度 (OKLCH の C) を替える
+//! - `c` と 6 桁の 16 進 (`hair=c6b4226`): その色の色相と彩度にし、明るさは部位の元の明るさから ±MAX_DL までで寄せる
 //!
-//! どちらも塗りつぶさないので、ドットごとの濃淡と色の揺らぎが残る。tools/partsMask.py の recolor と apply_filters と同じ計算。
+//! 色は OKLCH (知覚の明るさ L、彩度 C、色相 h) で写す。HLS で写すと、明るい部位を暗い色にした時に濃淡が縮み、
+//! 艶の白が浮いた。明るさは元のドットと部位の平均との差を保ち、輪郭の黒より上・目標+0.3 までに滑らかに収める。
+//! 色相は明るい段を黄、暗い段を青へ少しずらし (ドット絵の陰影の作法)、彩度は影と艶で落とし、元の彩度の揺らぎを掛ける。
+//! 淡い色の部位を無理に濃い色にしない (明るさは元から取る) のは、茶髪が肌と近く合わせにくかった事からの決め事。
+//! tools/partsMask.py の apply_ok と同じ計算。
 
 use image::{Rgba, RgbaImage};
+use std::f32::consts::PI;
 
 /// 塗り分けの色 → 部位の名前
-const PARTS: [([u8; 3], &str); 4] = [
+const PARTS: [([u8; 3], &str); 6] = [
     ([255, 0, 0], "hair"),
     ([0, 0, 255], "armor"),
     ([0, 255, 0], "weapon"),
     ([255, 255, 0], "eye"),
+    ([255, 0, 255], "wing"),
+    ([0, 255, 255], "cloth"),
 ];
 
+/// `c` の指定で、明るさを部位の元の明るさからこれ以上離さない
+const MAX_DL: f32 = 0.25;
+
 enum Spec {
+    /// 色相 (ラジアン) と彩度。明るさは元のまま
+    Hue(f32, f32),
+    /// 目標の色 (sRGB 0〜1)
     Color([f32; 3]),
-    Filter(f32, f32, f32),
 }
 
 /// `rc` を部位ごとの指定に分ける。読めない所は飛ばす
@@ -34,12 +46,16 @@ fn parse(rc: &str) -> Vec<(&str, Spec)> {
                 let n = u32::from_str_radix(hex, 16).ok().filter(|_| hex.len() == 6)?;
                 Spec::Color([(n >> 16) as u8, (n >> 8) as u8, n as u8].map(|c| c as f32 / 255.0))
             } else {
-                let mut f = v.strip_prefix('f')?.split(':').map(|x| x.parse::<f32>().ok());
-                Spec::Filter(f.next()??, f.next()??, f.next()??)
+                let (h, c) = v.strip_prefix('h')?.split_once(':')?;
+                Spec::Hue(h.parse::<f32>().ok()?.to_radians(), c.parse::<f32>().ok()?)
             };
             PARTS.iter().any(|(_, p)| *p == part).then_some((part, spec))
         })
         .collect()
+}
+
+fn lab_of(p: Rgba<u8>) -> [f32; 3] {
+    oklab([p.0[0], p.0[1], p.0[2]].map(|c| c as f32 / 255.0))
 }
 
 /// 色違いを掛ける。mask は塗り分け (img と同じ大きさでなければ何もしない)
@@ -57,95 +73,109 @@ pub fn apply(img: &mut RgbaImage, mask: &RgbaImage, rc: &str) {
         if pts.is_empty() {
             continue;
         }
-        let hls: Vec<[f32; 3]> = pts.iter().map(|&(x, y)| rgb_to_hls(img.get_pixel(x, y).0)).collect();
-        // 色相の平均は円の上で、彩度の重みを付けて取る (灰色の色相は当てにならない)
-        let (sx, sy) = hls.iter().fold((0.0, 0.0), |(a, b), [h, _, s]| {
-            let t = h * std::f32::consts::TAU;
-            (a + t.cos() * s, b + t.sin() * s)
-        });
-        let mh = (sy.atan2(sx) / std::f32::consts::TAU).rem_euclid(1.0);
-        let n = hls.len() as f32;
-        let ml = hls.iter().map(|c| c[1]).sum::<f32>() / n;
-        let ms = hls.iter().map(|c| c[2]).sum::<f32>() / n;
-        for (&(x, y), &[h, l, s]) in pts.iter().zip(&hls) {
-            let [nh, nl, ns] = match spec {
-                Spec::Color(c) => {
-                    let [th, tl, ts] = rgb_to_hls_f(c);
-                    // 灰色に近いドットは指定の色相。他は平均の色相から指定の色相への差だけ回す
-                    let nh = if s < 0.12 { th } else { (h + th - mh).rem_euclid(1.0) };
-                    let ns = if ms > 0.02 { ts * (s / ms).clamp(0.5, 1.5) } else { ts };
-                    // 明るさは平均を指定の明るさへ、0 と 1 はそのまま (艶の白と影を残す)
-                    let nl = if l <= ml {
-                        l * tl / ml
-                    } else {
-                        tl + (l - ml) * (1.0 - tl) / (1.0 - ml).max(1e-6)
-                    };
-                    [nh, nl, ns]
-                }
-                Spec::Filter(dh, ks, dl) => {
-                    let nh = ((if s < 0.12 { mh } else { h }) + dh).rem_euclid(1.0);
-                    // 灰色の部位 (鎧等) は彩度が無いので、倍率だけでは色が付かない。平均の彩度が低い時は足して色を付ける
-                    let ns = (s * ks + if ms < 0.12 { 0.35 * ks } else { 0.0 }).min(1.0);
-                    let nl = (l + dl * (1.0 - (2.0 * l - 1.0).abs())).clamp(0.03, 0.97);
-                    [nh, nl, ns]
-                }
+        let labs: Vec<[f32; 3]> = pts.iter().map(|&(x, y)| lab_of(*img.get_pixel(x, y))).collect();
+        let n = labs.len() as f32;
+        let ml = labs.iter().map(|c| c[0]).sum::<f32>() / n;
+        let mc = labs.iter().map(|c| c[1].hypot(c[2])).sum::<f32>() / n;
+        let (tl, tc, th) = match spec {
+            Spec::Hue(h, c) => (ml, c, h),
+            Spec::Color(c) => {
+                let [l, a, b] = oklab(c);
+                (l.clamp(ml - MAX_DL, ml + MAX_DL), a.hypot(b), b.atan2(a))
+            }
+        };
+        let (yellow, blue) = (90f32.to_radians(), 265f32.to_radians());
+        for (&(x, y), &[l, a, b]) in pts.iter().zip(&labs) {
+            let nl = soft(tl + (l - ml), 0.15, (tl + 0.3).min(0.97));
+            // 明るい段は黄へ、暗い段は青へ最大 18 度ずらす
+            let d = ((nl - tl) / 0.3).clamp(-1.0, 1.0);
+            let toward = if d > 0.0 { yellow } else { blue };
+            let diff = (toward - th).sin().atan2((toward - th).cos());
+            let nh = th + diff * d.abs() * 18f32.to_radians() / PI;
+            // 彩度は影と艶で落とす山形に、元の彩度の揺らぎ (0.7〜1.3 倍) を掛ける
+            let jitter = if mc > 0.02 {
+                (a.hypot(b) / mc).clamp(0.7, 1.3)
+            } else {
+                1.0
             };
-            let a = img.get_pixel(x, y).0[3];
-            let [r, g, b] = hls_to_rgb(nh, nl.clamp(0.0, 1.0), ns.clamp(0.0, 1.0));
-            img.put_pixel(x, y, Rgba([r, g, b, a]));
+            let nc = tc * (1.0 - d * d).max(0.25) * jitter;
+            let alpha = img.get_pixel(x, y).0[3];
+            let [r, g, bb] = lch_rgb(nl, nc, nh);
+            img.put_pixel(x, y, Rgba([r, g, bb, alpha]));
         }
     }
 }
 
-fn rgb_to_hls(p: [u8; 4]) -> [f32; 3] {
-    rgb_to_hls_f([p[0], p[1], p[2]].map(|c| c as f32 / 255.0))
+/// lo〜hi に滑らかに収める。端から 0.08 以内に入った分だけ tanh で押し戻し、内側はそのまま
+fn soft(x: f32, lo: f32, hi: f32) -> f32 {
+    const W: f32 = 0.08;
+    if x < lo + W {
+        lo + W * (1.0 + ((x - lo - W) / W).tanh())
+    } else if x > hi - W {
+        hi - W + W * ((x - hi + W) / W).tanh()
+    } else {
+        x
+    }
 }
 
-/// Python の colorsys.rgb_to_hls と同じ (h, l, s)
-fn rgb_to_hls_f([r, g, b]: [f32; 3]) -> [f32; 3] {
-    let (max, min) = (r.max(g).max(b), r.min(g).min(b));
-    let l = (max + min) / 2.0;
-    if max == min {
-        return [0.0, l, 0.0];
+fn to_linear(c: f32) -> f32 {
+    if c <= 0.04045 {
+        c / 12.92
+    } else {
+        ((c + 0.055) / 1.055).powf(2.4)
     }
-    let d = max - min;
-    let s = if l <= 0.5 {
-        d / (max + min)
-    } else {
-        d / (2.0 - max - min)
-    };
-    let (rc, gc, bc) = ((max - r) / d, (max - g) / d, (max - b) / d);
-    let h = if r == max {
-        bc - gc
-    } else if g == max {
-        2.0 + rc - bc
-    } else {
-        4.0 + gc - rc
-    };
-    [(h / 6.0).rem_euclid(1.0), l, s]
 }
 
-/// Python の colorsys.hls_to_rgb と同じ
-fn hls_to_rgb(h: f32, l: f32, s: f32) -> [u8; 3] {
-    let to = |v: f32| (v * 255.0).round().clamp(0.0, 255.0) as u8;
-    if s == 0.0 {
-        return [to(l); 3];
+fn to_gamma(c: f32) -> f32 {
+    if c <= 0.003_130_8 {
+        12.92 * c
+    } else {
+        1.055 * c.powf(1.0 / 2.4) - 0.055
     }
-    let m2 = if l <= 0.5 { l * (1.0 + s) } else { l + s - l * s };
-    let m1 = 2.0 * l - m2;
-    let v = |hue: f32| {
-        let hue = hue.rem_euclid(1.0);
-        if hue < 1.0 / 6.0 {
-            m1 + (m2 - m1) * hue * 6.0
-        } else if hue < 0.5 {
-            m2
-        } else if hue < 2.0 / 3.0 {
-            m1 + (m2 - m1) * (2.0 / 3.0 - hue) * 6.0
-        } else {
-            m1
+}
+
+/// sRGB (0〜1) → OKLab
+fn oklab(rgb: [f32; 3]) -> [f32; 3] {
+    let [r, g, b] = rgb.map(to_linear);
+    let l = (0.412_221_46 * r + 0.536_332_55 * g + 0.051_445_995 * b).cbrt();
+    let m = (0.211_903_5 * r + 0.680_699_5 * g + 0.107_396_96 * b).cbrt();
+    let s = (0.088_302_46 * r + 0.281_718_85 * g + 0.629_978_7 * b).cbrt();
+    [
+        0.210_454_26 * l + 0.793_617_8 * m - 0.004_072_047 * s,
+        1.977_998_5 * l - 2.428_592_2 * m + 0.450_593_7 * s,
+        0.025_904_037 * l + 0.782_771_77 * m - 0.808_675_77 * s,
+    ]
+}
+
+/// OKLab → 線形の sRGB (色域の外は 0〜1 を出る)
+fn oklab_linear(l: f32, a: f32, b: f32) -> [f32; 3] {
+    let l_ = (l + 0.396_337_78 * a + 0.215_803_76 * b).powi(3);
+    let m_ = (l - 0.105_561_35 * a - 0.063_854_17 * b).powi(3);
+    let s_ = (l - 0.089_484_18 * a - 1.291_485_5 * b).powi(3);
+    [
+        4.076_741_7 * l_ - 3.307_711_6 * m_ + 0.230_969_94 * s_,
+        -1.268_438 * l_ + 2.609_757_4 * m_ - 0.341_319_38 * s_,
+        -0.004_196_086 * l_ - 0.703_418_6 * m_ + 1.707_614_7 * s_,
+    ]
+}
+
+/// OKLCH → sRGB。色域を出る時は彩度だけを下げて収める
+fn lch_rgb(l: f32, c: f32, h: f32) -> [u8; 3] {
+    let inside = |c: f32| {
+        oklab_linear(l, c * h.cos(), c * h.sin())
+            .iter()
+            .all(|v| (-1e-4..=1.0 + 1e-4).contains(v))
+    };
+    let mut c = c;
+    if !inside(c) {
+        let (mut lo, mut hi) = (0.0, c);
+        for _ in 0..18 {
+            let mid = (lo + hi) / 2.0;
+            if inside(mid) { lo = mid } else { hi = mid }
         }
-    };
-    [to(v(h + 1.0 / 3.0)), to(v(h)), to(v(h - 1.0 / 3.0))]
+        c = lo;
+    }
+    oklab_linear(l, c * h.cos(), c * h.sin()).map(|v| (to_gamma(v.clamp(0.0, 1.0)) * 255.0).round() as u8)
 }
 
 #[cfg(test)]
@@ -153,7 +183,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn hls_round_trip() {
+    fn oklab_round_trip() {
         for c in [
             [227u8, 163, 106],
             [0, 0, 0],
@@ -161,14 +191,18 @@ mod tests {
             [76, 169, 218],
             [104, 93, 114],
         ] {
-            let [h, l, s] = rgb_to_hls([c[0], c[1], c[2], 255]);
-            assert_eq!(hls_to_rgb(h, l, s), c);
+            let [l, a, b] = oklab(c.map(|v| v as f32 / 255.0));
+            let back = lch_rgb(l, a.hypot(b), b.atan2(a));
+            assert!(
+                back.iter().zip(c).all(|(x, y)| (*x as i32 - y as i32).abs() <= 1),
+                "{c:?} → {back:?}"
+            );
         }
     }
 
-    /// 塗り分けた部位だけが変わり、濃淡の順は保つ。塗り分けの無いドットと透明は変えない
+    /// 塗り分けた部位だけが変わり、明るさとその順は保つ。塗り分けの無いドットは変えない
     #[test]
-    fn filters_only_masked_parts_and_keeps_shading() {
+    fn recolors_only_masked_parts_and_keeps_lightness() {
         let mut img = RgbaImage::from_fn(3, 1, |x, _| match x {
             0 => Rgba([250, 198, 15, 255]),  // 明るい金
             1 => Rgba([170, 116, 23, 255]),  // 暗い金
@@ -181,20 +215,27 @@ mod tests {
                 Rgba([0, 0, 0, 0])
             }
         });
-        apply(&mut img, &mask, "hair=c6b4226,bogus=c000000,armor=x");
-        let [_, l0, _] = rgb_to_hls(img.get_pixel(0, 0).0);
-        let [_, l1, _] = rgb_to_hls(img.get_pixel(1, 0).0);
-        assert!(l0 > l1, "明るい所は明るいまま");
-        assert_ne!(img.get_pixel(0, 0).0, [250, 198, 15, 255]);
+        let before = lab_of(*img.get_pixel(0, 0));
+        apply(&mut img, &mask, "hair=h245:0.09,bogus=h0:0.1,armor=x");
+        let (a0, a1) = (lab_of(*img.get_pixel(0, 0)), lab_of(*img.get_pixel(1, 0)));
+        assert!(a0[0] > a1[0], "明るい所は明るいまま");
+        assert!((a0[0] - before[0]).abs() < 0.05, "明るさは元のまま");
+        let h = a0[2].atan2(a0[1]).to_degrees().rem_euclid(360.0);
+        assert!((200.0..290.0).contains(&h), "空色の色相 ({h})");
         assert_eq!(img.get_pixel(2, 0).0, [227, 163, 106, 255]);
-        // 色相の回転
-        let mut img2 = RgbaImage::from_pixel(1, 1, Rgba([200, 50, 50, 255]));
+    }
+
+    /// c の指定は明るさを元から MAX_DL までしか動かさない (淡い色の部位を黒にしない)
+    #[test]
+    fn color_target_keeps_lightness_near() {
+        let mut img = RgbaImage::from_pixel(1, 1, Rgba([250, 230, 160, 255]));
+        let l0 = lab_of(*img.get_pixel(0, 0))[0];
         apply(
-            &mut img2,
-            &RgbaImage::from_pixel(1, 1, Rgba([0, 255, 0, 255])),
-            "weapon=f0.3333:1:0",
+            &mut img,
+            &RgbaImage::from_pixel(1, 1, Rgba([255, 0, 0, 255])),
+            "hair=c101010",
         );
-        let [h, _, _] = rgb_to_hls(img2.get_pixel(0, 0).0);
-        assert!((h - 1.0 / 3.0).abs() < 0.01, "赤を 1/3 回すと緑");
+        let l = lab_of(*img.get_pixel(0, 0))[0];
+        assert!(l >= l0 - MAX_DL - 0.02, "{l0} → {l}");
     }
 }

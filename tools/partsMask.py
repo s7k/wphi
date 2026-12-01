@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CHARA = ROOT / "resources/phi/chara"
 TEAL = (0, 128, 128)
 # 部位の色 (assets.rs の PARTS と同じ)
-PARTS = {"hair": (255, 0, 0, 255), "armor": (0, 0, 255, 255), "weapon": (0, 255, 0, 255), "eye": (255, 255, 0, 255)}
+PARTS = {"hair": (255, 0, 0, 255), "armor": (0, 0, 255, 255), "weapon": (0, 255, 0, 255), "eye": (255, 255, 0, 255), "wing": (255, 0, 255, 255), "cloth": (0, 255, 255, 255)}
 FRAME_H, ROWS = 32, 4
 # コマの左端。列 0・1 は 16x32 の通常のコマ、列 2・3 は 32x32 の大きいコマ (.claude/skills/phi-chara の形式)
 FRAME_X = (0, 16, 32, 64)
@@ -170,107 +170,28 @@ def draft(img):
     return out
 
 
-def recolor(src, mask, colors):
-    """部位に色のフィルタを掛ける (塗りつぶさない)。部位の平均の色から指定の色までの差を、各ドットに同じだけ掛ける。
-    色相は平均の色相から指定の色相への差だけ回し (灰色に近いドットは指定の色相)、彩度は平均との比 (0.5〜1.5 倍) を掛け、
-    明るさは平均を指定の明るさへ写し、白と黒はそのまま残す (艶と影を保つ)。
-    ドットごとの色の揺らぎ (髪の中の黄と橙、影の色味) が残る (WPHI の src-tauri/src/assets.rs の recolor と同じ)"""
-    import math
-
-    out = src.convert("RGBA")
-    o, m = out.load(), mask.load()
-    by_part = {}
-    for y in range(src.height):
-        for x in range(src.width):
-            for part, rgba in PARTS.items():
-                if m[x, y] == rgba and part in colors:
-                    by_part.setdefault(part, []).append((x, y))
-    for part, pts in by_part.items():
-        th, tl, ts = colorsys.rgb_to_hls(*(c / 255 for c in colors[part]))
-        hls = {p: colorsys.rgb_to_hls(*(c / 255 for c in o[p][:3])) for p in pts}
-        # 色相の平均は円の上で、彩度の重みを付けて取る (灰色の色相は当てにならない)
-        sx = sum(math.cos(h * 2 * math.pi) * s for h, _, s in hls.values())
-        sy = sum(math.sin(h * 2 * math.pi) * s for h, _, s in hls.values())
-        mh = math.atan2(sy, sx) / (2 * math.pi) % 1
-        ml = sum(l for _, l, _ in hls.values()) / len(pts)
-        ms = sum(s for _, _, s in hls.values()) / len(pts)
-        for p, (h, l, s) in hls.items():
-            # 灰色に近いドットの色相は当てにならないので、指定の色相にそろえる (回すと鎧がまだらになった)
-            nh = th if s < 0.12 else (h + th - mh) % 1
-            # 彩度は平均との比を掛ける。比は 0.5〜1.5 倍に収める (灰色の部位で極端な色が出ない様に)
-            ns = ts * min(1.5, max(0.5, s / ms)) if ms > 0.02 else ts
-            # 明るさは、平均を指定の明るさへ、0 と 1 はそのままに写す 2 本の直線。艶の白は白いまま、影は影のまま残る
-            nl = l * tl / ml if l <= ml else tl + (l - ml) * (1 - tl) / (1 - ml) if ml < 1 else l
-            r, g, b = colorsys.hls_to_rgb(nh, nl, ns)
-            o[p] = (round(r * 255), round(g * 255), round(b * 255), 255)
-    return out
+# 既定の色相の候補 (度, OKLCH の彩度)。WPHI の ui/src/recolor.ts の HUES と同じ並び (変えると全員の色が変わる)
+HUES = [(350, 0.1), (305, 0.1), (245, 0.09), (205, 0.09), (150, 0.1), (135, 0.13), (85, 0.12), (260, 0.015), (55, 0.12)]
 
 
-# 髪の色の候補。名前の乱数でこの中から選ぶ (色相を全部の範囲で回すと、水色や桃色の髪ばかりになった)
-HAIR_COLORS = [
-    (0x2A, 0x25, 0x22),  # 黒
-    (0x4A, 0x30, 0x20),  # 焦げ茶
-    (0x6B, 0x42, 0x26),  # 茶
-    (0x8A, 0x3B, 0x1E),  # 赤茶
-    (0xA0, 0x2A, 0x1A),  # 赤
-    (0xC0, 0x6A, 0x28),  # 橙がかった赤毛
-    (0xD8, 0xB0, 0x50),  # 金
-    (0x7A, 0x6A, 0x5A),  # 灰がかった茶
-    (0xC8, 0xC8, 0xD0),  # 銀
-]
-
-
-def name_filters(name, parts, palettes=None):
-    """名前から部位ごとのフィルタ (色相の回転 0〜1、彩度の倍率、明るさのずらし) を決める。同じ名前なら同じ値
-    (WPHI の src-tauri/src/assets.rs の name_filters と同じ。乱数は名前の FNV-1a を種にした xorshift)"""
+def name_random(seed):
+    """種の文字列から 0〜1 の乱数を 1 つ作る (FNV-1a を種にした xorshift。WPHI の ui/src/recolor.ts と同じ)"""
     h = 0xCBF29CE484222325
-    for b in name.encode():
+    for b in seed.encode():
         h = ((h ^ b) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
+    h ^= (h << 13) & 0xFFFFFFFFFFFFFFFF
+    h ^= h >> 7
+    h ^= (h << 17) & 0xFFFFFFFFFFFFFFFF
+    return (h >> 11) / float(1 << 53)
+
+
+def name_specs(name, parts, palettes=None):
+    """名前から部位ごとの指定を決める。palettes の部位は候補の色 ("color", RGB)、他は HUES の ("hue", 度, 彩度)"""
     out = {}
     for part in parts:
-        def rnd():
-            nonlocal h
-            h ^= (h << 13) & 0xFFFFFFFFFFFFFFFF
-            h ^= h >> 7
-            h ^= (h << 17) & 0xFFFFFFFFFFFFFFFF
-            return (h >> 11) / float(1 << 53)
-        cands = (palettes or {}).get(part) or (HAIR_COLORS if part == "hair" else None)
-        if cands:
-            # 候補の色へのフィルタ (部位の平均の色から、その色への差を掛ける)。髪の既定は HAIR_COLORS
-            out[part] = ("color", cands[int(rnd() * len(cands))])
-        else:
-            out[part] = (rnd(), 0.6 + rnd() * 0.8, (rnd() - 0.5) * 0.3)
-    return out
-
-
-def apply_filters(src, mask, filters):
-    """部位に (色相の回転、彩度の倍率、明るさのずらし) のフィルタを掛ける。灰色に近いドットは部位の平均の色相を基に回す"""
-    import math
-
-    out = src.convert("RGBA")
-    colors = {p: f[1] for p, f in filters.items() if f[0] == "color"}
-    if colors:
-        out = recolor(out, mask, colors)
-    o, m = out.load(), mask.load()
-    for part, f in filters.items():
-        if f[0] == "color":
-            continue
-        dh, ks, dl = f
-        pts = [(x, y) for y in range(src.height) for x in range(src.width) if m[x, y] == PARTS[part]]
-        if not pts:
-            continue
-        hls = {p: colorsys.rgb_to_hls(*(c / 255 for c in o[p][:3])) for p in pts}
-        sx = sum(math.cos(h * 2 * math.pi) * s for h, _, s in hls.values())
-        sy = sum(math.sin(h * 2 * math.pi) * s for h, _, s in hls.values())
-        mh = math.atan2(sy, sx) / (2 * math.pi) % 1
-        ms = sum(s for _, _, s in hls.values()) / len(pts)
-        for p, (h, l, s) in hls.items():
-            nh = ((mh if s < 0.12 else h) + dh) % 1
-            # 灰色の部位 (鎧等) は彩度が無いので、倍率だけでは色が付かない。平均の彩度が低い時は 0.35 を足して色を付ける
-            ns = min(1, s * ks + (0.35 * ks if ms < 0.12 else 0))
-            nl = min(0.97, max(0.03, l + dl * (1 - abs(2 * l - 1))))
-            r, g, b = colorsys.hls_to_rgb(nh, nl, ns)
-            o[p] = (round(r * 255), round(g * 255), round(b * 255), 255)
+        r = name_random(f"{name}\0{part}")
+        cands = (palettes or {}).get(part)
+        out[part] = ("color", cands[int(r * len(cands))]) if cands else ("hue",) + HUES[int(r * len(HUES))]
     return out
 
 
@@ -280,13 +201,13 @@ def in_hue(h, lo, hi):
 
 
 # 絵ごとの下書きの決め方 (t_fighterx 以外)。部位ごとに (色相の範囲, 彩度の下限, 彩度の上限, 明るさの下限, 塗る行, [明るさの上限])。
-# 部位に決め方を list で並べると、どれかに当たれば塗る (灰色がかった茶髪等)。塗る行は True が頭 (上の 16 行)、"crown" が頭の上 (上の 9 行。顔の影を髪にしない)、"body" が体 (14 行目から)、False が全部。
+# 部位に決め方を list で並べると、どれかに当たれば塗る (灰色がかった茶髪等)。塗る行は True が頭 (上の 16 行)、"crown" が頭の上 (上の 9 行。顔の影を髪にしない)、"body" が体 (14 行目から)、"large" が大きいコマ (列 2・3) だけ、False が全部。
 # "gray" は無彩色 (彩度 0.15 未満)。frames は塗るコマの列 (大きいコマが別の姿の絵は 0 と 1 だけ)
 CONFIGS = {
     "t_sister": {"armor": ("gray", None, None, 0.12, False)},
     "t_magiciane": {"armor": ((320, 30), 0.4, 1, 0.15, False), "weapon": ("gray", None, None, 0.12, False)},
     "t_elf": {"hair": ((270, 340), 0.2, 1, 0.3, True), "armor": ((70, 170), 0.25, 1, 0.15, False)},
-    "tak_mermaid": {"hair": ((170, 215), 0.08, 1, 0.3, True)},
+    "tak_mermaid": {"hair": ((170, 215), 0.08, 1, 0.3, True), "small_hair_eye": True},
     # 住人。茶髪は肌と同じ色相なので、肌より暗い所 (明るさの上限、6 つ目) だけを髪にする
     "t_woman": {"hair": ((295, 355), 0.15, 1, 0.3, True), "armor": ((195, 265), 0.1, 1, 0.3, False)},
     "t_man": {"hair": [((15, 45), 0.15, 0.75, 0.2, "crown", 0.55), ((0, 360), 0, 0.38, 0.25, "crown", 0.75)], "armor": ((180, 225), 0.2, 1, 0.15, False)},
@@ -294,6 +215,19 @@ CONFIGS = {
     "t_cook": {"hair": [((15, 45), 0.15, 0.75, 0.2, "crown", 0.55), ((0, 360), 0, 0.38, 0.25, "crown", 0.75)], "armor": ("gray", None, None, 0.12, False)},
     "t_poporo": {"hair": ((38, 70), 0.3, 1, 0.2, True), "armor": ((35, 75), 0.3, 1, 0.2, False)},
     "t_pirate": {"hair": ((195, 260), 0.3, 1, 0.2, True), "armor": ((290, 345), 0.3, 1, 0.15, False)},
+    # wilt: 赤紫の髪 (頭だけ。胸の赤い前垂れと色相が近い)、灰色の外套。炎の剣、前垂れ、翼は変えない (ユーザーの指示)
+    "wilt": {
+        # 色相は 360 度まで。0〜15 度は炎の剣の赤 (剣は変えない)。
+        # 額の素肌は髪の艶と同じ明るい桃色なので、顔の肌から明るい所を伝って届く所を肌として外す (skin_flood)
+        "hair": ((315, 360), 0.25, 1, 0.15, True),
+        "skin_flood": True,
+        # サーコートの赤い前垂れ (純粋な赤、彩度 0.85 以上)。剣は橙 (9〜30 度) と淡い桃 (彩度 0.7 以下) なので入らない。金の縁取りは残す
+        "cloth": ((352, 6), 0.85, 1, 0.3, "body"),
+        # 白い羽根 (大きいコマの生成り色)。輪郭は暗いので塗らない。鎧より先に見る (羽根の影は鎧の明るさに入る)
+        "wing": ((20, 45), 0.1, 0.25, 0.6, "large"),
+        # 黒い鎧。輪郭 (明るさ 0.25 未満) は黒のまま残し、内側だけ色を変える (ユーザーの指示)
+        "armor": ((0, 360), 0, 0.2, 0.25, False, 0.8),
+    },
 }
 # 大きいコマ (列 2・3) が小さいコマと別の姿の絵は、小さいコマだけを塗る
 SMALL_ONLY = {"t_cook", "t_poporo", "t_pirate"}
@@ -314,11 +248,13 @@ def draft_config(img, cfg, frames=(0, 1, 2, 3)):
             hh, ss, vv = hsv(c)
             if vv >= 0.97 and ss < 0.1:
                 continue  # 白目と光
-            for part, rule in ((p, r) for p, rs in cfg.items() for r in (rs if isinstance(rs, list) else [rs])):
+            for part, rule in ((p, r) for p, rs in cfg.items() if p in PARTS for r in (rs if isinstance(rs, list) else [rs])):
                 hue, smin, smax, vmin, head = rule[:5]
                 vmax = rule[5] if len(rule) > 5 else 1
                 row = y % FRAME_H
                 if (head is True and row >= HEAD_ROWS) or (head == "crown" and row >= 9) or (head == "body" and row < 14):
+                    continue
+                if head == "large" and frame_of(x, y)[0] < 3:
                     continue
                 if not vmin <= vv <= vmax:
                     continue
@@ -326,7 +262,98 @@ def draft_config(img, cfg, frames=(0, 1, 2, 3)):
                 if ok:
                     parts[x, y] = part
                     break
-    # 小さい髪の塊は目
+    # 虹彩: 頭の行の、鮮やかな青 (色相 185〜260 度) の小さな塊 (4 ドット以下)。他の部位より先に eye にする。
+    # eye は決まりに書いた時だけ変える (目は元の絵の良さなので)
+    cand = {
+        (x, y)
+        for y in range(min(h, ROWS * FRAME_H))
+        for x in range(w)
+        if y % FRAME_H < HEAD_ROWS
+        and px[x, y] != TEAL
+        and (lambda hsv_: 185 <= hsv_[0] <= 260 and hsv_[1] >= 0.45 and hsv_[2] >= 0.45)(hsv(px[x, y]))
+    }
+    seen = set()
+    for start in cand:
+        if start in seen:
+            continue
+        blob, q = [], [start]
+        seen.add(start)
+        while q:
+            x, y = q.pop()
+            blob.append((x, y))
+            for n in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if n in cand and n not in seen and frame_of(*n) == frame_of(*start):
+                    seen.add(n)
+                    q.append(n)
+        if len(blob) <= 4:
+            for p in blob:
+                parts[p] = "eye"
+    # 羽根は大きな塊だけ。顔の明るい肌も羽根と近い色なので、20 ドットに満たない塊は羽根にしない
+    seen = set()
+    for start, part in list(parts.items()):
+        if part != "wing" or start in seen:
+            continue
+        blob, q = [], [start]
+        seen.add(start)
+        while q:
+            x, y = q.pop()
+            blob.append((x, y))
+            for n in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1), (x + 1, y + 1), (x - 1, y - 1), (x + 1, y - 1), (x - 1, y + 1)):
+                if n not in seen and parts.get(n) == "wing" and frame_of(*n) == frame_of(*start):
+                    seen.add(n)
+                    q.append(n)
+        if len(blob) < 20:
+            for p in blob:
+                del parts[p]
+    # サーコート: 塗った赤 (cloth) から、繋がった赤の濃淡 (色相 340〜15 度、彩度 0.5 以上) へ広げる。純粋な赤だけでは
+    # 影の濃い赤が残って縞になった。大きいコマは剣の橙と重なるので 345〜8 度に絞る
+    q = [p for p, part in parts.items() if part == "cloth"]
+    while q:
+        x, y = q.pop()
+        for n in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if n in parts or not (0 <= n[0] < w and 0 <= n[1] < min(h, ROWS * FRAME_H)) or frame_of(*n) != frame_of(x, y) or n[1] % FRAME_H < 13:
+                continue
+            c = px[n]
+            if c == TEAL:
+                continue
+            hh, ss, vv = hsv(c)
+            large = frame_of(*n)[0] >= 3
+            if ss >= 0.5 and vv >= 0.2 and (in_hue(hh, 345, 8) if large else in_hue(hh, 340, 15)):
+                parts[n] = "cloth"
+                q.append(n)
+    # 額: 顔の肌 (色相 15〜35 度の明るい所) から、明るい所 (明るさ 0.7 以上、彩度 0.6 未満) を伝って届く髪のドットは肌に戻す。
+    # 髪の艶は暗い髪に囲まれているので届かない
+    if cfg.get("skin_flood"):
+        def light(p):
+            c = px[p]
+            if c == TEAL:
+                return False
+            _, ss, vv = hsv(c)
+            return vv >= 0.7 and ss < 0.6
+
+        seeds = [
+            (x, y)
+            for y in range(min(h, ROWS * FRAME_H))
+            for x in range(w)
+            if y % FRAME_H < HEAD_ROWS and (x, y) not in parts and px[x, y] != TEAL
+            and 15 <= hsv(px[x, y])[0] <= 35 and hsv(px[x, y])[2] >= 0.75
+        ]
+        seen, q = set(seeds), list(seeds)
+        while q:
+            x, y = q.pop()
+            if parts.get((x, y)) == "hair":
+                del parts[x, y]
+            for n in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if (
+                    n not in seen
+                    and 0 <= n[0] < w
+                    and frame_of(*n) == frame_of(x, y)
+                    and n[1] % FRAME_H < HEAD_ROWS
+                    and light(n)
+                ):
+                    seen.add(n)
+                    q.append(n)
+    # 小さい髪の塊は目 (人魚は目も髪も水色)。他の絵では、髪の色の範囲に入った他の物の点なので塗らない
     seen = set()
     for start, part in list(parts.items()):
         if part != "hair" or start in seen:
@@ -342,9 +369,107 @@ def draft_config(img, cfg, frames=(0, 1, 2, 3)):
                     q.append(n)
         if len(blob) <= 3:
             for p in blob:
-                parts[p] = "eye"
+                if cfg.get("small_hair_eye"):
+                    parts[p] = "eye"
+                else:
+                    del parts[p]
     for (x, y), part in parts.items():
         o[x, y] = PARTS[part]
+    return out
+
+
+# ---- OKLCH の段の列で写す (試作。色の調査の推奨) ----
+def _lin(c):
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def _gam(c):
+    return 12.92 * c if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055
+
+
+def oklab(rgb):
+    r, g, b = (_lin(c / 255) for c in rgb)
+    l = 0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b
+    m = 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b
+    s = 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b
+    l, m, s = (x ** (1 / 3) if x > 0 else 0 for x in (l, m, s))
+    return (0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+            1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+            0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s)
+
+
+def oklab_rgb(L, a, b):
+    l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
+    m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
+    s = (L - 0.0894841775 * a - 1.2914855480 * b) ** 3
+    r = 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s
+    g = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s
+    bb = -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
+    return r, g, bb
+
+
+def lch_rgb(L, C, h):
+    """OKLCH → sRGB。色域を出る時は彩度だけを下げて収める"""
+    import math
+    lo, hi = 0.0, C
+    for _ in range(18):
+        r, g, b = oklab_rgb(L, hi * math.cos(h), hi * math.sin(h))
+        if all(-1e-4 <= x <= 1 + 1e-4 for x in (r, g, b)):
+            break
+        hi = (lo + hi) / 2 if hi - lo > 1e-4 else lo
+    r, g, b = oklab_rgb(L, hi * math.cos(h), hi * math.sin(h))
+    return tuple(max(0, min(255, round(_gam(min(1, max(0, x))) * 255))) for x in (r, g, b))
+
+
+def soft(x, lo, hi):
+    """lo〜hi に滑らかに収める。端から w 以内に入った分だけ tanh で押し戻し、範囲の内側はそのまま"""
+    import math
+    w = 0.08
+    if x < lo + w:
+        return lo + w * (1 + math.tanh((x - lo - w) / w))
+    if x > hi - w:
+        return hi - w + w * math.tanh((x - hi + w) / w)
+    return x
+
+
+def ok_target(src, mask, part, target, max_dl=0.25):
+    """部位を OKLCH の段の列で写す。明るさは差を足して 0.15〜目標+0.3 に滑らかに収め、色相は明るい段を黄、暗い段を青へずらし、
+    彩度は影と艶で落とす山形に元の彩度の揺らぎを掛ける"""
+    import math
+    out = src
+    o, m = out.load(), mask.load()
+    pts = [(x, y) for y in range(src.height) for x in range(src.width) if m[x, y] == PARTS[part] and o[x, y][3]]
+    if not pts:
+        return out
+    labs = {p: oklab(o[p][:3]) for p in pts}
+    ml = sum(v[0] for v in labs.values()) / len(pts)
+    mc = sum(math.hypot(v[1], v[2]) for v in labs.values()) / len(pts)
+    if target[0] == "hue":
+        tL, tC, th = ml, target[2], math.radians(target[1])
+    else:
+        rgb = target[1] if target[0] == "color" else target
+        tL, ta, tb = oklab(rgb)
+        tL = max(ml - max_dl, min(ml + max_dl, tL))
+        tC, th = math.hypot(ta, tb), math.atan2(tb, ta)
+    yellow, blue = math.radians(90), math.radians(265)
+    for p, (L, a, b) in labs.items():
+        nL = soft(tL + (L - ml), 0.15, min(0.97, tL + 0.3))
+        d = max(-1, min(1, (nL - tL) / 0.3))
+        toward = yellow if d > 0 else blue
+        dh = (math.atan2(math.sin(toward - th), math.cos(toward - th))) * min(1, abs(d)) * math.radians(18) / math.pi
+        nh = th + dh
+        w = max(0.25, 1 - d * d)
+        jitter = max(0.7, min(1.3, math.hypot(a, b) / mc)) if mc > 0.02 else 1
+        nC = tC * w * jitter
+        o[p] = lch_rgb(nL, nC, nh) + (255,)
+    return out
+
+
+def apply_ok(src, mask, specs):
+    """specs: 部位 → ("hue", 度, 彩度) か ("color", RGB) か RGB。OKLCH の段の列で写す (WPHI の src-tauri/src/recolor.rs と同じ計算)"""
+    out = src.convert("RGBA")
+    for part, target in specs.items():
+        out = ok_target(out, mask, part, target)
     return out
 
 
@@ -374,7 +499,7 @@ def main():
         sheet = Image.new("RGBA", (18 * (len(names) + 1), 32), (255, 255, 255, 255))
         sheet.paste(src.convert("RGBA").crop(frame), (0, 0))
         for i, nm in enumerate(names):
-            img = apply_filters(src, mask, name_filters(nm, ["hair", "armor", "weapon"]))
+            img = apply_ok(src, mask, name_specs(nm, ["hair", "armor", "weapon"]))
             sheet.paste(img.crop(frame), (18 * (i + 1), 0))
         (ROOT / "out").mkdir(exist_ok=True)
         sheet.resize((sheet.width * 6, sheet.height * 6), Image.NEAREST).save(ROOT / f"out/random-{name}.png")
@@ -386,7 +511,7 @@ def main():
             if "=" in arg:
                 k, v = arg.split("=")
                 colors[k] = tuple(int(v.lstrip("#")[i : i + 2], 16) for i in (0, 2, 4))
-        img = recolor(src, mask, colors)
+        img = apply_ok(src, mask, colors)
         both = Image.new("RGBA", (src.width * 2, src.height))
         both.paste(src.convert("RGBA"), (0, 0))
         both.paste(img, (src.width, 0))
