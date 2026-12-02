@@ -3,17 +3,17 @@
 // ドラッグか Shift+← / → で並べ替える。HTML5 のドラッグ＆ドロップは、Windows の Tauri が窓へのファイルのドロップを
 // 受ける間は効かないので、ポインタの操作で作る
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { ELEMENT_COLOR, ItemIcon, Pixels } from "./BagPanel";
+import { ELEMENT_COLOR, ItemIcon } from "./BagPanel";
+import { SkillIcon, SpellIcon } from "./spellIcon.tsx";
 
 /** 自動攻撃のボタンの絵。itemIcons.png の双剣 (武器の種類の 9 番) */
 const AUTO_ATTACK_ICON = 9;
-import { spellPixels } from "./pixelIcons.ts";
 import { DOVE_ICON, SKULL_ICON } from "./itemIcon.ts";
 import type { Skill, Spell } from "./protocol";
 import { SKILL_KEYS, skillLeft, type SkillTimers } from "./skills.ts";
 import { Crosshair, Flame, Swords, Zap } from "lucide-react";
 
-/** 技のボタンの絵。強い順に並べた位置で決める (技ごとの絵は無い) */
+/** 技のボタンの公開版の絵。強い順に並べた位置で決める。配布版は技の名前ごとの絵 (spellIcon.tsx) */
 const SKILL_ICONS = [Flame, Zap, Swords, Crosshair];
 
 /**
@@ -56,7 +56,7 @@ function SkillTile(props: { skill: Skill; slot: number; icon: number; timers?: S
       aria-label={`${s.name}${props.slot <= SKILL_KEYS ? ` (Shift+${props.slot})` : ""} ダメージ +${s.bonus}% 待ち ${s.cd / 10} 秒`}
       onClick={props.onUse}
     >
-      <Icon aria-hidden="true" />
+      {SkillIcon({ name: s.name, size: 32 }) ?? <Icon aria-hidden="true" />}
       <span className="skill-cd" aria-hidden="true" />
       <span className="skill-sec" ref={sec} aria-hidden="true" />
       {props.slot <= SKILL_KEYS && <span className="spell-key">⇧{props.slot}</span>}
@@ -224,7 +224,7 @@ export function SpellBar(props: {
               onClick={onClick(s)}
               onKeyDown={onKey(i, s)}
             >
-              <Pixels rows={spellPixels(s.ef)} size={32} />
+              <SpellIcon ef={s.ef} size={32} />
               {i < 8 && <span className="spell-key">Alt+{i + 1}</span>}
               {/* カーソルを当てるかキーで選ぶと、すぐ上に呪文の名前を出す */}
               <span className="spell-name">{s.name}</span>

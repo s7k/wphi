@@ -18,14 +18,19 @@ const privateAssets = (() => {
   if (bad.length) console.warn(`${assetsDir} の ${bad.join("、")} は ui/src と枚数が違うので使わない。作り直す`);
   return bad.length === 0;
 })();
-if (process.env.WPHI_ASSETS_REQUIRED && !privateAssets) throw new Error(`配布版の絵 (${assetsDir}) が無いか、枚数が違う`);
+const privateArt = existsSync(`${assetsDir}/privateArt.ts`);
+if (process.env.WPHI_ASSETS_REQUIRED && !(privateAssets && privateArt)) throw new Error(`配布版の絵 (${assetsDir}) が無いか、枚数が違う`);
 
 // Tauri の devUrl(tauri.conf.json)と同じポートに固定する
 export default defineConfig({
   root: "ui",
   plugins: [react()],
   resolve: {
-    alias: privateAssets ? [{ find: /^\.\/(itemIcons(?:Metal)?\.png)$/, replacement: `${assetsDir}/$1` }] : [],
+    alias: [
+      ...(privateAssets ? [{ find: /^\.\/(itemIcons(?:Metal)?\.png)$/, replacement: `${assetsDir}/$1` }] : []),
+      // 魔法と技の絵 (ui/src/privateArt.ts の配布版)
+      ...(privateArt ? [{ find: /^\.\/privateArt\.ts$/, replacement: `${assetsDir}/privateArt.ts` }] : []),
+    ],
   },
   clearScreen: false,
   server: { port: 5173, strictPort: true },

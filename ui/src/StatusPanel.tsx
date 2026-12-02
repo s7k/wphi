@@ -5,8 +5,7 @@ import { sendLines } from "./keyInput";
 import type { CondEvent, StatusEvent } from "./protocol";
 import { Search } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Pixels } from "./BagPanel";
-import { spellPixels } from "./pixelIcons.ts";
+import { SpellIcon } from "./spellIcon.tsx";
 
 /** バーの割合(0〜100) */
 const pct = (v: number, max: number) => (max > 0 ? Math.max(0, Math.min(100, (v / max) * 100)) : 0);
@@ -132,7 +131,7 @@ export function BuffBadges(props: { buffs?: Record<string, { until: number; tota
         const left = b.until - now;
         return (
           <span key={name} className={`buff-badge${left < 60_000 ? " low" : ""}`} title={`${name} 残り ${buffClock(left)}`}>
-            <Pixels rows={spellPixels(BUFF_ICON[name] ?? 0)} size={16} />
+            <SpellIcon ef={BUFF_ICON[name] ?? 0} size={16} />
             <span className="buff-gauge">
               <span style={{ width: `${Math.min(100, (left / b.total) * 100)}%` }} />
             </span>
