@@ -14,8 +14,9 @@ import { ICON_COUNT, IT, iconOf, isEpic, tintOf } from "./itemIcon.ts";
  * https://merchant-shade.itch.io/free-16x16-weapon-rpg-icons https://merchant-shade.itch.io/16x16-mixed-rpg-icons
  * どの持ち物にどの絵を使うかは itemIcon.ts
  */
-const ICONS_URL = new URL("./itemIcons.png", import.meta.url).href;
-const METAL_URL = new URL("./itemIconsMetal.png", import.meta.url).href;
+// import で読むのは、配布版の絵 (非公開の s7k/wphi-assets) へ vite.config.ts の alias で差し替える為
+import ICONS_URL from "./itemIcons.png";
+import METAL_URL from "./itemIconsMetal.png";
 export { BAG_ICON, STATUS_ICON } from "./itemIcon.ts";
 
 /** 持ち物の絵。ぼやけないよう pixelated で拡大する。tint は金属の部分の色相と彩度だけを替える (材質の色) */

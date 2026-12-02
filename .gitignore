@@ -7,3 +7,5 @@ mise.local.toml
 __pycache__/
 # tools/partsMask.py の確かめ用の絵
 out/
+# 配布版の持ち物の絵 (非公開の s7k/wphi-assets の clone。vite.config.ts)
+wphi-assets/
