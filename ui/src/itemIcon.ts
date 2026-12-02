@@ -6,7 +6,7 @@ import type { ItemInfo } from "./protocol";
 export const IT = { armor: 1, weapon: 2, food: 3, resource: 4, jewel: 5, charge: 6, accessory: 7, spellJewel: 8, evently: 12, scroll: 13, currency: 14 };
 
 /** itemIcons.png の枚数 */
-export const ICON_COUNT = 44;
+export const ICON_COUNT = 46;
 const WEAPON_COUNT = 11;
 /** 背負い袋。用途が「その他」の持ち物と、カバンのボタン */
 export const BAG_ICON = 20;
@@ -14,14 +14,13 @@ export const STATUS_ICON = 21;
 /** 自動攻撃でカルマの低い NPC も対象にするかのボタンの絵 (含む: ドクロ、除く: 白い鳩) */
 export const SKULL_ICON = 40;
 export const DOVE_ICON = 41;
-const STINGER = 3;
 const STRIKER = 6;
 const RESOURCE = 13;
 
-/** 22 枚目からの絵。35〜37 は Shade の Assorted RPG Icons、28・29・42・43 は Henry Software の Pixel Food (CC0) から切り出し、他は WPHI で描いた */
+/** 22 枚目からの絵。矢 (44) と弓 (45) は公開版では投げ矢 (3) と同じ絵で、配布版では別の絵。35〜37 は Shade の Assorted RPG Icons、28・29・42・43 は Henry Software の Pixel Food (CC0) から切り出し、他は WPHI で描いた */
 const ICON = {
   contract: 22, antidote: 23, elixir: 24, crown: 25, crest: 26, fang: 27, bread: 28, fish: 29,
-  egg: 30, letter: 31, pelt: 32, vegetable: 33, key: 34, tea: 35, stew: 36, robe: 37, necklace: 38, jelly: 39, roll: 42, cake: 43,
+  egg: 30, letter: 31, pelt: 32, vegetable: 33, key: 34, tea: 35, stew: 36, robe: 37, necklace: 38, jelly: 39, roll: 42, cake: 43, arrow: 44, bow: 45,
 };
 
 /** 用途 → 絵の番号。無い用途は背負い袋 */
@@ -45,7 +44,7 @@ const word = (s: string) => new RegExp(`\\b(${s})\\b`, "i");
 /** 用途が「その他」の物 (クエストの品など) */
 const OTHER = -1;
 const NAME_ICON: [number, RegExp, number][] = [
-  [IT.charge, word("bow|longbow"), STINGER],
+  [IT.charge, word("bow|longbow"), ICON.bow],
   [IT.food, word("roll"), ICON.roll],
   [IT.food, word("cake|tart|pie"), ICON.cake],
   [IT.food, word("bread"), ICON.bread],
@@ -62,7 +61,7 @@ const NAME_ICON: [number, RegExp, number][] = [
   [OTHER, word("pelt|scale|shell"), ICON.pelt],
   [OTHER, word("fang|ear"), ICON.fang],
   [OTHER, word("cabbage|carrot|wheat|flour|dates|herb|lily"), ICON.vegetable],
-  [OTHER, word("arrow|arrows"), STINGER],
+  [OTHER, word("arrow|arrows"), ICON.arrow],
   [OTHER, word("slime|jelly"), ICON.jelly],
   [OTHER, word("ore|plank|heartwood|sailcloth"), RESOURCE],
   [OTHER, word("hammer"), STRIKER],

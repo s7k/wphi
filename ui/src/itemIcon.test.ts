@@ -26,6 +26,8 @@ test("名前のキーワードは用途ごとに当てる", () => {
   assert.equal(iconOf(item("Goblin ear", 0)), 27);
   assert.equal(iconOf(item("Slime jelly", 0)), 39);
   assert.equal(iconOf(item("Iron ore", 0)), 13);
+  assert.equal(iconOf(item("Arrow bundle", 0)), 44);
+  assert.equal(iconOf(item("Sylva longbow", IT.charge)), 45);
   assert.equal(iconOf(item("Dorn's hammer", 0)), 6);
   assert.equal(iconOf(item("Guild ring", 0)), 16);
   assert.equal(iconOf(item("Valley roll", 0)), 42);
