@@ -14,6 +14,7 @@ test("契約書と解毒薬は効果の番号で決まる", () => {
 
 test("名前のキーワードは用途ごとに当てる", () => {
   assert.equal(iconOf(item("Honey bread", IT.food)), 28);
+  assert.equal(iconOf(item("Wedding cake", IT.food)), 43);
   assert.equal(iconOf(item("Elven cloak", IT.armor)), 37);
   assert.equal(iconOf(item("Chain mail", IT.armor)), 11);
   assert.equal(iconOf(item("Crown of the tides", IT.accessory)), 25);
@@ -27,7 +28,7 @@ test("名前のキーワードは用途ごとに当てる", () => {
   assert.equal(iconOf(item("Iron ore", 0)), 13);
   assert.equal(iconOf(item("Dorn's hammer", 0)), 6);
   assert.equal(iconOf(item("Guild ring", 0)), 16);
-  assert.equal(iconOf(item("Valley roll", 0)), 28);
+  assert.equal(iconOf(item("Valley roll", 0)), 42);
   assert.equal(iconOf(item("Stolen tithe", 0)), 19);
 });
 

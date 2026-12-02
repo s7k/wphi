@@ -188,5 +188,6 @@ cp /tmp/icons/{32x32.png,128x128.png,128x128@2x.png,icon.icns,icon.ico,icon.png}
 | ファイル | 出所 |
 |---|---|
 | `ui/src/pcglItems.png` | 床に落ちている物の絵。phi-client-web の PCGL の items.png ([resources/phi/README.md](resources/phi/README.md)) |
-| `ui/src/itemIcons.png` | Shade (Kurt Gabriel Sotelo) の CC0 の素材 ([武器](https://merchant-shade.itch.io/free-16x16-weapon-rpg-icons)、[雑貨](https://merchant-shade.itch.io/16x16-mixed-rpg-icons)) から選んだ絵と、WPHI で同じ描き方で描き足した絵 (拳・鞭・円刃・ステータスの札と、契約書・冠・紋章・牙・パン・魚・卵・手紙・毛皮・人参・鍵・首飾り・スライム、薬の色違い)。描き足した分はコードと同じ扱い |
+| `ui/src/itemIcons.png` | Shade (Kurt Gabriel Sotelo) の CC0 の素材 ([武器](https://merchant-shade.itch.io/free-16x16-weapon-rpg-icons)、[雑貨](https://merchant-shade.itch.io/16x16-mixed-rpg-icons)) と、Henry Software の CC0 の [Pixel Food](https://henrysoftware.itch.io/pixel-food) (パン・魚・ロールパン・ケーキ) から選んだ絵と、WPHI で同じ描き方で描き足した絵 (拳・鞭・円刃・ステータスの札と、契約書・冠・紋章・牙・卵・手紙・毛皮・人参・鍵・首飾り・スライム・ドクロ・鳩、薬の色違い)。描き足した分はコードと同じ扱い |
+| 配布版の `ui/src/itemIcons.png` | Releases の配布物では、持ち物の絵を Clockwork Raven の [Raven Fantasy Icons](https://clockworkraven.itch.io/raven-fantasy-icons) に差し替えている。規約で素材のままの配布を禁じているので、このリポジトリには含めず、ビルドの時だけ非公開の置き場から取ってくる (`.github/workflows/build.yml`)。この絵を配布物から取り出して使う事は出来ない |
 | `src-tauri/icons` | アプリのアイコン。WPHI で描いた物 (元の SVG は `icon.svg`) で、コードと同じ扱い |

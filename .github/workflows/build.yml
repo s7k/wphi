@@ -31,8 +31,33 @@ jobs:
             args: --target universal-apple-darwin
             rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
     runs-on: ${{ matrix.os }}
+    env:
+      # 配布版の絵を置いた非公開の s7k/wphi-assets を読む鍵があるか。fork などで無ければ、公開リポジトリの絵でビルドする
+      HAS_ASSETS: ${{ secrets.ASSETS_DEPLOY_KEY != '' }}
     steps:
       - uses: actions/checkout@v4
+
+      # 持ち物の絵 (Clockwork Raven の Raven Fantasy Icons) は規約で素材のままの配布を禁じているので、公開リポジトリに置けない。
+      # 非公開の s7k/wphi-assets から取り、ui/src の CC0 の絵に上書きする。並びは同じで、幅が違えば絵の番号がずれるので止める
+      - uses: actions/checkout@v4
+        if: env.HAS_ASSETS == 'true'
+        with:
+          repository: s7k/wphi-assets
+          ssh-key: ${{ secrets.ASSETS_DEPLOY_KEY }}
+          path: wphi-assets
+      - name: 配布版の絵に差し替える
+        if: env.HAS_ASSETS == 'true'
+        shell: bash
+        run: |
+          for f in itemIcons.png itemIconsMetal.png; do
+            # PNG の幅 (16 バイト目からの 4 バイト)
+            if [ "$(od -An -tx1 -j16 -N4 "ui/src/$f")" != "$(od -An -tx1 -j16 -N4 "wphi-assets/$f")" ]; then
+              echo "::error::$f の幅が ui/src と wphi-assets で違う。wphi-assets を作り直す"
+              exit 1
+            fi
+            cp "wphi-assets/$f" "ui/src/$f"
+          done
+          rm -rf wphi-assets
 
       # 版は mise.toml と同じにする
       - uses: actions/setup-node@v4

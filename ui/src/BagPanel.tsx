@@ -10,7 +10,7 @@ import { ICON_COUNT, IT, iconOf, isEpic, tintOf } from "./itemIcon.ts";
 
 /**
  * 持ち物とボタンの絵(itemIcons.png)。16x16 を横に並べた 1 枚で、武器の種類(WT_*)の 11 枚、用途(IT_*)の 10 枚、ステータスの札、名前や効果で選ぶ絵の順。
- * 絵は Shade(Kurt Gabriel Sotelo)の CC0 の素材から選び、拳・鞭・円刃・ステータスの札と 22 枚目以降 (35〜37 を除く) は同じ描き方で描いた。双剣は刀を左右反転して重ねた。
+ * 絵は Shade(Kurt Gabriel Sotelo)の CC0 の素材から選び、拳・鞭・円刃・ステータスの札と 22 枚目以降の多くは同じ描き方で描いた。パンや魚など一部は Henry Software の CC0 の Pixel Food (https://henrysoftware.itch.io/pixel-food)。どれがどこから来たかは itemIcon.ts の ICON。双剣は刀を左右反転して重ねた。
  * https://merchant-shade.itch.io/free-16x16-weapon-rpg-icons https://merchant-shade.itch.io/16x16-mixed-rpg-icons
  * どの持ち物にどの絵を使うかは itemIcon.ts
  */

@@ -6,7 +6,7 @@ import type { ItemInfo } from "./protocol";
 export const IT = { armor: 1, weapon: 2, food: 3, resource: 4, jewel: 5, charge: 6, accessory: 7, spellJewel: 8, evently: 12, scroll: 13, currency: 14 };
 
 /** itemIcons.png の枚数 */
-export const ICON_COUNT = 42;
+export const ICON_COUNT = 44;
 const WEAPON_COUNT = 11;
 /** 背負い袋。用途が「その他」の持ち物と、カバンのボタン */
 export const BAG_ICON = 20;
@@ -18,10 +18,10 @@ const STINGER = 3;
 const STRIKER = 6;
 const RESOURCE = 13;
 
-/** 22 枚目からの絵。35〜37 は Shade の Assorted RPG Icons から切り出し、他は WPHI で描いた */
+/** 22 枚目からの絵。35〜37 は Shade の Assorted RPG Icons、28・29・42・43 は Henry Software の Pixel Food (CC0) から切り出し、他は WPHI で描いた */
 const ICON = {
   contract: 22, antidote: 23, elixir: 24, crown: 25, crest: 26, fang: 27, bread: 28, fish: 29,
-  egg: 30, letter: 31, pelt: 32, vegetable: 33, key: 34, tea: 35, stew: 36, robe: 37, necklace: 38, jelly: 39,
+  egg: 30, letter: 31, pelt: 32, vegetable: 33, key: 34, tea: 35, stew: 36, robe: 37, necklace: 38, jelly: 39, roll: 42, cake: 43,
 };
 
 /** 用途 → 絵の番号。無い用途は背負い袋 */
@@ -46,7 +46,9 @@ const word = (s: string) => new RegExp(`\\b(${s})\\b`, "i");
 const OTHER = -1;
 const NAME_ICON: [number, RegExp, number][] = [
   [IT.charge, word("bow|longbow"), STINGER],
-  [IT.food, word("bread|cake|roll"), ICON.bread],
+  [IT.food, word("roll"), ICON.roll],
+  [IT.food, word("cake|tart|pie"), ICON.cake],
+  [IT.food, word("bread"), ICON.bread],
   [IT.food, word("stew"), ICON.stew],
   [IT.food, word("tea"), ICON.tea],
   [IT.food, word("sardine|bream|fish"), ICON.fish],
@@ -65,7 +67,7 @@ const NAME_ICON: [number, RegExp, number][] = [
   [OTHER, word("ore|plank|heartwood|sailcloth"), RESOURCE],
   [OTHER, word("hammer"), STRIKER],
   [OTHER, word("ring"), ITEM_ICON[IT.accessory]!],
-  [OTHER, word("roll"), ICON.bread],
+  [OTHER, word("roll"), ICON.roll],
   [OTHER, word("tithe"), ITEM_ICON[IT.currency]!],
   [OTHER, word("key"), ICON.key],
 ];
