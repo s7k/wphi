@@ -8,6 +8,7 @@ import { ELEMENT_COLOR, ItemIcon, Pixels } from "./BagPanel";
 /** 自動攻撃のボタンの絵。itemIcons.png の双剣 (武器の種類の 9 番) */
 const AUTO_ATTACK_ICON = 9;
 import { spellPixels } from "./pixelIcons.ts";
+import { DOVE_ICON, SKULL_ICON } from "./itemIcon.ts";
 import type { Skill, Spell } from "./protocol";
 import { SKILL_KEYS, skillLeft, type SkillTimers } from "./skills.ts";
 import { Crosshair, Flame, Swords, Zap } from "lucide-react";
@@ -176,9 +177,7 @@ export function SpellBar(props: {
             }
             onClick={props.onSkipLowKarma}
           >
-            <span className="skip-low-mark" aria-hidden="true">
-              {props.skipLowKarma ? "町人\n除く" : "町人\n含む"}
-            </span>
+            <ItemIcon index={props.skipLowKarma ? DOVE_ICON : SKULL_ICON} size={32} />
             <span className="spell-name">{props.skipLowKarma ? "カルマの低い NPC を対象にしない" : "カルマの低い NPC も対象にする"}</span>
           </button>
         )}

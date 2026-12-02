@@ -6,50 +6,42 @@ import { Search, X } from "lucide-react";
 import { PALETTE } from "./pixelIcons.ts";
 import type { FloorItem, ItemInfo } from "./protocol";
 import { SORTS, sortItems } from "./bagSort.ts";
-
-/** 用途(IT_*)の番号 */
-const IT = { armor: 1, weapon: 2, food: 3, resource: 4, jewel: 5, charge: 6, accessory: 7, spellJewel: 8, evently: 12, scroll: 13, currency: 14 };
+import { ICON_COUNT, IT, iconOf, isEpic, tintOf } from "./itemIcon.ts";
 
 /**
- * 持ち物とボタンの絵(itemIcons.png)。16x16 を横に並べた 1 枚で、武器の種類(WT_*)の 11 枚、用途(IT_*)の 10 枚、ステータスの札の順。
- * 絵は Shade(Kurt Gabriel Sotelo)の CC0 の素材から選び、拳・鞭・円刃・ステータスの札だけ同じ描き方で描いた。双剣は刀を左右反転して重ねた。
+ * 持ち物とボタンの絵(itemIcons.png)。16x16 を横に並べた 1 枚で、武器の種類(WT_*)の 11 枚、用途(IT_*)の 10 枚、ステータスの札、名前や効果で選ぶ絵の順。
+ * 絵は Shade(Kurt Gabriel Sotelo)の CC0 の素材から選び、拳・鞭・円刃・ステータスの札と 22 枚目以降 (35〜37 を除く) は同じ描き方で描いた。双剣は刀を左右反転して重ねた。
  * https://merchant-shade.itch.io/free-16x16-weapon-rpg-icons https://merchant-shade.itch.io/16x16-mixed-rpg-icons
+ * どの持ち物にどの絵を使うかは itemIcon.ts
  */
 const ICONS_URL = new URL("./itemIcons.png", import.meta.url).href;
-const ICON_COUNT = 22;
-const WEAPON_COUNT = 11;
-/** 背負い袋。用途が「その他」の持ち物と、カバンのボタン */
-export const BAG_ICON = 20;
-export const STATUS_ICON = 21;
-/** 用途 → 絵の番号。無い用途は背負い袋 */
-const ITEM_ICON: Partial<Record<number, number>> = {
-  [IT.armor]: 11,
-  [IT.food]: 12,
-  [IT.resource]: 13,
-  [IT.jewel]: 14,
-  [IT.charge]: 15,
-  [IT.accessory]: 16,
-  [IT.spellJewel]: 17,
-  [IT.scroll]: 18,
-  [IT.currency]: 19,
-};
+const METAL_URL = new URL("./itemIconsMetal.png", import.meta.url).href;
+export { BAG_ICON, STATUS_ICON } from "./itemIcon.ts";
 
-const iconOf = (it: ItemInfo) =>
-  it.it === IT.weapon ? (it.wt >= 0 && it.wt < WEAPON_COUNT ? it.wt : 1) : (ITEM_ICON[it.it] ?? BAG_ICON);
-
-/** 持ち物の絵。ぼやけないよう pixelated で拡大する */
-export function ItemIcon(props: { index: number; size: number }) {
+/** 持ち物の絵。ぼやけないよう pixelated で拡大する。tint は金属の部分の色相と彩度だけを替える (材質の色) */
+export function ItemIcon(props: { index: number; size: number; tint?: string; epic?: boolean }) {
+  const size = `${props.size * ICON_COUNT}px ${props.size}px`;
+  const pos = `${-props.index * props.size}px 0`;
   return (
     <span
-      className="item-icon"
-      style={{
-        width: props.size,
-        height: props.size,
-        backgroundImage: `url(${ICONS_URL})`,
-        backgroundSize: `${props.size * ICON_COUNT}px ${props.size}px`,
-        backgroundPosition: `${-props.index * props.size}px 0`,
-      }}
-    />
+      className={props.epic ? "item-icon epic" : "item-icon"}
+      style={{ width: props.size, height: props.size, backgroundImage: `url(${ICONS_URL})`, backgroundSize: size, backgroundPosition: pos }}
+    >
+      {props.tint && (
+        <span
+          className="item-icon-tint"
+          style={{
+            background: props.tint,
+            maskImage: `url(${METAL_URL})`,
+            maskSize: size,
+            maskPosition: pos,
+            WebkitMaskImage: `url(${METAL_URL})`,
+            WebkitMaskSize: size,
+            WebkitMaskPosition: pos,
+          }}
+        />
+      )}
+    </span>
   );
 }
 
@@ -167,7 +159,7 @@ export function Tile(props: { item: ItemInfo | null; selected: boolean; onClick?
       onClick={props.onClick}
     >
       {props.checked !== undefined && <span className={props.checked ? "bag-check checked" : "bag-check"} aria-hidden="true" />}
-      <ItemIcon index={iconOf(it)} size={48} />
+      <ItemIcon index={iconOf(it)} size={48} tint={tintOf(it)} epic={isEpic(it)} />
       {EQUIP_LABEL[it.eq] && <span className="bag-equip">{EQUIP_LABEL[it.eq]}</span>}
       {it.count !== undefined && <span className="bag-count">{it.count}</span>}
       {it.ready > 0 && <span className="bag-wait" />}

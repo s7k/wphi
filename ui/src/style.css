@@ -2672,8 +2672,21 @@ button > svg:only-child,
 
 /* カバンの持ち物の絵(BagPanel.tsx の ItemIcon) */
 .item-icon {
+  position: relative;
   display: block;
   image-rendering: pixelated;
+}
+/* 一点物 (Epic) の品。どの属性のマスの上でも目立つよう、絵の縁を金色に光らせる */
+.item-icon.epic {
+  filter: drop-shadow(0 0 1px #fff4c0) drop-shadow(0 0 3px #ffd040);
+}
+/* 材質の色。金属の部分 (itemIconsMetal.png) だけを、明るさを残して色相と彩度で塗る */
+.item-icon-tint {
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: color;
+  mask-repeat: no-repeat;
+  -webkit-mask-repeat: no-repeat;
 }
 
 /* 仲間の一覧(PartyPanel.tsx)。閉じている間は右上のボタンの下に小さく出す */
@@ -2944,13 +2957,13 @@ button > svg:only-child,
 /* 魔法の列の左端の自動攻撃のボタン (SpellBar.tsx。#183)。入っている間は赤い地 */
 .spell-tile.auto-attack {
   background: #6b5a48;
-  margin-right: 6px;
 }
 .spell-tile.auto-attack.on {
   background: #c8322a;
   box-shadow: 0 0 8px #ff6050;
 }
 /* 武器の技のボタン (SpellBar.tsx の SkillTile)。待ちの間はグレーを重ね、--p (残りの割合) の分だけ 12 時から扇形で覆う */
+/* 自動攻撃とカルマの低い NPC のボタンとの間は、この区切り線と padding で空ける。ボタン側に margin を付けると、技が上の段へ折り返した時に下の段が左へずれる */
 .skill-group {
   display: flex;
   gap: 6px;
@@ -3003,20 +3016,14 @@ button > svg:only-child,
 }
 
 /* 自動攻撃の隣の、カルマの低い NPC を対象にしないかのボタン。入っている間は青い地 */
+/* カルマの低い NPC を対象に含む (ドクロ、暗い赤) と除く (白い鳩、緑)。自動攻撃が動いている時の赤 (#c8322a) より暗くして見分ける */
 .spell-tile.skip-low {
-  background: #6b5a48;
-  margin-right: 6px;
+  background: #7a2626;
 }
 .spell-tile.skip-low.on {
-  background: #2a5ac8;
+  background: #2e7d4f;
 }
-.skip-low-mark {
-  display: block;
-  white-space: pre;
-  font-size: 11px;
-  line-height: 14px;
-  color: #fff;
-}
+
 
 .spell-tile {
   position: relative;
@@ -3073,6 +3080,8 @@ button > svg:only-child,
   border-radius: 6px;
   pointer-events: none;
   visibility: hidden;
+  /* 後ろに並ぶタイル (position: relative) より上に出す。無いと、上の段へ折り返した技のボタンの下に隠れる */
+  z-index: 1;
 }
 
 .spell-tile:hover .spell-name,
@@ -3081,7 +3090,9 @@ button > svg:only-child,
 }
 
 /* 右端のタイルの名前は、窓の外へはみ出さないよう右に揃える */
-.spell-tile:last-child .spell-name {
+/* カルマの低い NPC のボタンは、技が上の段へ折り返すと右端に来るが、後ろに技の塊があり :last-child に当たらないので並べて書く */
+.spell-tile:last-child .spell-name,
+.spell-tile.skip-low .spell-name {
   left: auto;
   right: 0;
   transform: none;
