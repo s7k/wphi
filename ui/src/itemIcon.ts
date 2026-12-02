@@ -17,7 +17,7 @@ export const DOVE_ICON = 41;
 const STRIKER = 6;
 const RESOURCE = 13;
 
-/** 22 枚目からの絵。矢 (44) と弓 (45) は公開版では投げ矢 (3) と同じ絵で、配布版では別の絵。35〜37 は Shade の Assorted RPG Icons、28・29・42・43 は Henry Software の Pixel Food (CC0) から切り出し、他は WPHI で描いた */
+/** 食べ物の既定 (12) は Pixel Food の骨付き肉。22 枚目からの絵。矢 (44) と弓 (45) は公開版では投げ矢 (3) と同じ絵で、配布版では別の絵。35〜37 は Shade の Assorted RPG Icons、28・29・42・43 は Henry Software の Pixel Food (CC0) から切り出し、他は WPHI で描いた */
 const ICON = {
   contract: 22, antidote: 23, elixir: 24, crown: 25, crest: 26, fang: 27, bread: 28, fish: 29,
   egg: 30, letter: 31, pelt: 32, vegetable: 33, key: 34, tea: 35, stew: 36, robe: 37, necklace: 38, jelly: 39, roll: 42, cake: 43, arrow: 44, bow: 45,
