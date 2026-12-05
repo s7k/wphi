@@ -14,7 +14,7 @@ import { SENT_EVENT, type Sent } from "./keyInput";
 import { isNorthFix, isTextTarget, MOUSE_EVENT, type ForwardedMouse, keyContext, runKeyAction, sendLine, sendLines, type ForwardedKey } from "./keyInput";
 import { escapeTarget, keyAction, listKeyAction, menuAction, moveCommand, moveInput, stepCommands, type AskOptions, type Mods, type MoveKey } from "./keys.ts";
 import { MAX_UNCONFIRMED, WALK_DIAGONAL_LINE_MS, WALK_DIAGONAL_MS, walkable, Walker } from "./walker.ts";
-import { BAG_ICON, BagPanel, ItemIcon, STATUS_ICON } from "./BagPanel.tsx";
+import { BagPanel } from "./BagPanel.tsx";
 import { PartyHud, PartyPanel } from "./PartyPanel.tsx";
 import { AskDialog } from "./AskDialog";
 import { alertBox, confirmBox, MessageDialogHost } from "./MessageDialog";
@@ -26,7 +26,8 @@ import { DownloadPanel } from "./DownloadPanel";
 import { MapView } from "./map";
 import { SettingsPanel } from "./SettingsPanel";
 import { capConvs, ulistRequest, partnersKey, privLines, privPartners, upsertConv, usersFromEvent, type User } from "./priv.ts";
-import { PrivLauncher, PrivWindow, type PrivConv } from "./PrivPanel";
+import { PrivPane, type PrivConv } from "./PrivPanel";
+import { SidePanel, SideRail, StatusView, type SideTab } from "./SidePanel";
 import { ListOverlay } from "./ListOverlay";
 import { checkAll, listNo, listOk, moreNo, moveListCursor, receiveList, type ListFlow, type ListState } from "./list.ts";
 import { trace } from "./trace.ts";
@@ -109,8 +110,10 @@ export type Tab = {
   /** #user の一覧(priv の番号に使う) */
   users: User[];
   privs: PrivConv[];
-  /** priv の会話と相手を選ぶ欄を開いているか。会話そのものは相手ごとの窓(PrivConv の open) */
-  privOpen: boolean;
+  /** priv のタブで選んでいる会話 (partnersKey)。無ければ相手を選ぶ欄 */
+  privSel?: string | null;
+  /** 右のサイドパネルで開いているタブ。閉じていれば null */
+  side?: SideTab | null;
   /** ログを保存しているか(Philly の LogAutoSave。タブごとに切り替える) */
   logSave: boolean;
   /** 裏にいる間に発言か priv が届いた */
@@ -148,11 +151,9 @@ export type Tab = {
   questRecent?: number;
   /** 取引の両方の出す物 (#v6 Y。#192)。取引していなければ undefined */
   trade?: { name: string; me: TradeSide; you: TradeSide };
-  bagOpen?: boolean;
   bagMessage?: string;
   /** 仲間の一覧(#v6 P。自分が先頭)。パーティに入っていなければ空 */
   party?: PartyMember[];
-  partyOpen?: boolean;
   /** 仲間の発言("名前" > 本文)の行。入力欄の上のパーティのタブで出す */
   partyLines: LogLine[];
   /** パーティのタブを選んでいるか(Enter の発言が仲間だけに届き、ログ欄にパーティの発言だけを出す) */
@@ -160,9 +161,6 @@ export type Tab = {
   /** 全体のタブを見ている間に仲間の発言が届いた */
   partyUnread?: boolean;
 };
-
-/** priv の窓を一番前に出す時の重なりの順 */
-const topZ = (convs: PrivConv[]) => Math.max(0, ...convs.map((c) => c.z ?? 0)) + 1;
 
 function timePrefix(): string {
   const d = new Date();
@@ -231,6 +229,11 @@ export function App() {
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // ステータスのタブの描き直し。#status などは地図の状態 (ref) に入れるだけなので、タブを開いている間はこれで描き直す
+  const [, setStatusTick] = useState(0);
+  const statusChanged = (session: number) => {
+    if (session === activeRef.current && tabOf(session)?.side === "status") setStatusTick((n) => n + 1);
+  };
   const [downloadOpen, setDownloadOpen] = useState(false);
   // 語や数を聞いている間のダイアログ(AskDialog)。答えは resolve で返す
   const [asking, setAsking] = useState<{ id: number; opts: AskOptions; resolve: (text: string | null) => void } | null>(
@@ -440,12 +443,24 @@ export function App() {
     if (text.startsWith("unequip")) listFlow(session).cancel += 1;
     sendLines(session, text);
   };
-  /** カバンを開き、インベントリの中身を求める */
-  const openBag = (session: number) => {
-    // パーティの窓は閉じる。カバンの間は描かないが開いたままにしていた為、カバンを閉じると勝手に戻ってきた
-    update(session, (t) => ({ ...t, bagOpen: true, partyOpen: false, bagMessage: "" }));
-    sendLine(session, "#ex-inv list");
+  /**
+   * サイドパネルのタブを開く。カバンはインベントリの中身を、priv は相手の一覧を求め直す。
+   * 自分で開いた時は閉じるボタンへフォーカスを移し、Tab でパネルのボタンを辿れる様にする
+   */
+  const openSide = (session: number, side: SideTab) => {
+    if (side === "bag") sendLine(session, "#ex-inv list");
+    if (side === "priv") requestUlist(session);
+    update(session, (t) => ({ ...t, side, ...(side === "bag" && { bagMessage: "" }) }));
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(".side-close")?.focus());
   };
+  const closeSide = (session: number) => {
+    update(session, (t) => ({ ...t, side: null }));
+    document.querySelector<HTMLElement>(".log-area .log-shown .phi-log")?.focus();
+  };
+  /** アイコンの列のボタン。開いているタブなら閉じる */
+  const toggleSide = (session: number, side: SideTab) =>
+    tabOf(session)?.side === side ? closeSide(session) : openSide(session, side);
+  const openBag = (session: number) => openSide(session, "bag");
   /** 看板の札を閉じる */
   const closeSign = (session: number) => {
     if (tabOf(session)?.sign) update(session, (t) => ({ ...t, sign: null }));
@@ -780,10 +795,8 @@ export function App() {
       // カバン・パーティ・看板の札・priv の欄は Esc で閉じる。閉じる順は ui/src/keys.ts の escapeTarget
       const esc = e.type === "keydown" && e.code === "Escape" ? escapeTarget({ ...tabOf(session), target: mapStates.current.get(session)?.target }, follower.has(session)) : null;
       if (esc) {
-        if (esc === "bag") update(session, (t) => ({ ...t, bagOpen: false }));
-        else if (esc === "party") update(session, (t) => ({ ...t, partyOpen: false }));
+        if (esc === "side") closeSide(session);
         else if (esc === "sign") closeSign(session);
-        else if (esc === "priv") update(session, (t) => ({ ...t, privOpen: false }));
         else if (esc === "target") setTarget(session, null);
         else if (esc === "talk") update(session, (t) => ({ ...t, talk: undefined }));
         else if (esc === "trade") sendLine(session, "#ex-trade cancel");
@@ -900,7 +913,7 @@ export function App() {
     const menu = listen<string>("phi-menu", (e) => {
       const id = e.payload;
       const session = activeRef.current;
-      if (id === "settings") return setSettingsOpen(true);
+      if (id === "settings") return session === null ? setSettingsOpen(true) : openSide(session, "settings");
       if (id === "next-tab") return nextTab();
       if (id === "prev-tab") return nextTab(-1);
       // 登録したキャラ(#78)。タブがあればそのタブへ、無ければ接続する
@@ -934,8 +947,7 @@ export function App() {
         offer(session);
         return;
       }
-      if (id === "party-open")
-        return session === null ? undefined : update(session, (t) => ({ ...t, partyOpen: true, bagOpen: false }));
+      if (id === "party-open") return session === null ? undefined : openSide(session, "party");
       if (id === "download") return setDownloadOpen(true);
       if (id === "open-config-dir") return void invoke("open_config_dir").catch((e) => fail(String(e)));
       if (id === "trace")
@@ -1030,7 +1042,7 @@ export function App() {
     // 地図の上の仲間を選んだ時(map.tsx)
     const partyOpen = listen(PARTY_OPEN_EVENT, () => {
       const session = activeRef.current;
-      if (session !== null) update(session, (t) => ({ ...t, partyOpen: true }));
+      if (session !== null) openSide(session, "party");
     });
     const partyFollow = listen<string>(PARTY_FOLLOW_EVENT, (e) => {
       const session = activeRef.current;
@@ -1049,11 +1061,12 @@ export function App() {
         // NPC の方を向いてから、言える言葉を求める (#188)
         sendLines(session, turn ? `turn ${turn}\n#ex-talk` : "#ex-talk");
       } else if (action === "priv") {
-        requestUlist(session);
         update(session, (t) => ({
           ...t,
-          privs: upsertConv(t.privs, [name], (c) => ({ ...(c ?? { to: [name], lines: [], unread: false }), open: true, min: false, z: topZ(t.privs) })),
+          privs: upsertConv(t.privs, [name], (c) => ({ ...(c ?? { to: [name], lines: [], unread: false }), unread: false })),
+          privSel: partnersKey([name]),
         }));
+        openSide(session, "priv");
       } else
         void ask({ title: "お金を渡す", label: `${name} に渡す金額`, numeric: true }).then((v) => {
           if (v) sendLines(session, turn ? `turn ${turn}\npay ${v}` : `pay ${v}`);
@@ -1121,6 +1134,7 @@ export function App() {
         if (session !== activeRef.current && old && (down(old.hp, ev.hp) || down(old.mp, ev.mp)))
           update(session, (t) => (t.hurt ? t : { ...t, hurt: true }));
         s.status = ev;
+        statusChanged(session);
         if (session === activeRef.current && old?.exp !== ev.exp) syncMasterMenu();
         break;
       }
@@ -1133,10 +1147,12 @@ export function App() {
         if (ev.left > 0) buffs[ev.name] = { until: Date.now() + ev.left * 1000, total: Math.max(ev.total, ev.left) * 1000 };
         else delete buffs[ev.name];
         s.buffs = buffs;
+        statusChanged(session);
         break;
       }
       case "cond":
         s.cond = ev;
+        statusChanged(session);
         // 盲目の間は、自分以外のマスが '/' で届く。道として予想しない
         if (session === activeRef.current) predictor.current.setBlind(ev.blind);
         break;
@@ -1224,8 +1240,8 @@ export function App() {
   }
 
   /**
-   * 受けた priv を相手の組の会話に足し、その窓を開く(Philly.ini の PopupPrivForm)。
-   * 畳んでいる窓は畳んだまま、見出しに未読の印を付ける
+   * 受けた priv を相手の組の会話に足す。サイドパネルを閉じていれば priv のタブで開く(Philly.ini の PopupPrivForm)。
+   * 他のタブ (カバンなど) を開いている間は切り替えず、アイコンと会話に未読の印を付ける
    */
   function addPriv(session: number, from: string, html: string) {
     // 返信する時の為に、相手の一覧を取り直す
@@ -1235,19 +1251,18 @@ export function App() {
       if (to.length === 0) return t;
       const key = partnersKey(to);
       const line = shownTime(timePrefix()) + html;
+      const side = t.side ?? "priv";
+      const privSel = side === "priv" && !t.privSel ? key : t.privSel;
+      const seen = side === "priv" && privSel === key;
       const privs = upsertConv(t.privs, to, (c) =>
         c
-          ? { ...c, lines: pushLine(c.lines, line), open: true, unread: !!c.min }
+          ? { ...c, lines: pushLine(c.lines, line), unread: !seen }
           : // 送り主は /*to=*/ で宛先を好きに足せるので、返信が知らない相手にも届く(Philly と同じ)。初めて送る前に確かめる(#53)
-            { to, lines: pushLine([], line), unread: false, confirm: to.length > 1, open: true, z: topZ(t.privs) },
+            { to, lines: pushLine([], line), unread: !seen, confirm: to.length > 1 },
       );
-      return { ...t, privs: capConvs(privs, key) };
+      return { ...t, side, privSel, privs: capConvs(privs, key) };
     });
   }
-
-  /** 相手の組 key の会話の窓を f で書き換える */
-  const updateConv = (session: number, key: string, f: (c: PrivConv, t: Tab) => PrivConv) =>
-    update(session, (t) => ({ ...t, privs: t.privs.map((c) => (partnersKey(c.to) === key ? f(c, t) : c)) }));
 
   /** 仲間の発言をパーティのタブの行に足す。全体のタブを見ていれば、パーティのタブに未読の印を付ける */
   function addParty(session: number, html: string) {
@@ -1286,10 +1301,7 @@ export function App() {
   }
 
   /** priv の画面を開くか閉じる。開く時は相手の一覧を取り直す(メニューから開いた時も。取り直さないと一覧が空のまま) */
-  function togglePriv(session: number) {
-    if (!tabOf(session)?.privOpen) requestUlist(session);
-    update(session, (t) => ({ ...t, privOpen: !t.privOpen }));
-  }
+  const togglePriv = (session: number) => toggleSide(session, "priv");
 
   /** priv を送る。先に #ulist で番号を取り直す(Philly の PrivForm.cpp の SendPrivMessage) */
   async function sendPriv(session: number, to: string[], text: string): Promise<boolean> {
@@ -1637,7 +1649,6 @@ export function App() {
         self: "",
         users: [],
         privs: [],
-        privOpen: false,
         partyLines: [],
         logSave: false,
         unread: false,
@@ -1738,6 +1749,89 @@ export function App() {
 
   const tab = tabs.find((t) => t.session === active);
 
+  /** サイドパネルの中身 */
+  const sideContent = (tab: Tab) => {
+    switch (tab.side) {
+      case "bag":
+        return (
+          <BagPanel
+                items={tab.items ?? []}
+                bag={tab.bag ?? null}
+                message={tab.bagMessage ?? ""}
+                onPut={(slot) => sendBag(tab.session, `#ex-inv put ${slot}`)}
+                onGet={(no) => sendBag(tab.session, `#ex-inv get ${no}`)}
+                onDrop={(no, count) => sendBag(tab.session, `#ex-inv drop ${no} ${count}`)}
+                onOffer={() => offer(tab.session)}
+                floor={tab.floor}
+                onFloorLook={() => {
+                  update(tab.session, (t) => ({ ...t, floor: t.floor ?? null }));
+                  sendBag(tab.session, "#ex-inv floor");
+                }}
+                onFloorPick={(no) => sendBag(tab.session, `#ex-inv pick ${no}`)}
+                onFloorGet={(no) => {
+                  // get の一覧は出さずに番号で選ぶ (番号は #ex-inv F と同じ数え方)
+                  listFlow(tab.session).cancel += 1;
+                  sendBag(tab.session, `get\n${no}`);
+                }}
+                onDropMany={(nos) => sendBag(tab.session, nos.map((no) => `#ex-inv drop ${no} 1`).join("\n"))}
+                onGetMany={(nos) => sendBag(tab.session, nos.map((no) => `#ex-inv get ${no}`).join("\n"))}
+                onUse={(no) => sendBag(tab.session, `#ex-inv use ${no}`)}
+                onEquip={(no) => sendBag(tab.session, `#ex-inv equip ${no}`)}
+                onDestroy={(items, names) =>
+                  void confirmBox(`次の物を捨てます。捨てた物は戻せません。\n${names}`).then(
+                    (ok) => ok && sendBag(tab.session, items.map(({ no, count }) => `#ex-inv destroy ${no} ${count}`).join("\n")),
+                  )
+                }
+                onSend={(text) => sendItemLines(tab.session, text)}
+                onClose={() => closeSide(tab.session)}
+              />
+        );
+      case "party":
+        return (
+          <PartyPanel
+                members={tab.party ?? []}
+                following={tab.following ?? null}
+                onFollow={(name) => (name ? startFollow(tab.session, name) : stopFollow(tab.session))}
+                onBye={() =>
+                  void confirmBox("パーティを抜けます。\nよろしいですか？").then((ok) => ok && sendLine(tab.session, "bye"))
+                }
+              />
+        );
+      case "status": {
+        const m = mapStates.current.get(tab.session);
+        return <StatusView status={m?.status} cond={m?.cond} buffs={m?.buffs} onCheck={() => sendLines(tab.session, "check\nlook")} />;
+      }
+      case "priv":
+        return (
+          <PrivPane
+            convs={tab.privs}
+            users={tab.users}
+            self={tab.self}
+            selected={tab.privSel ?? null}
+            onSelect={(key) =>
+              update(tab.session, (t) => ({
+                ...t,
+                privSel: key,
+                privs: t.privs.map((c) => (partnersKey(c.to) === key ? { ...c, unread: false } : c)),
+              }))
+            }
+            onOpen={(to) =>
+              update(tab.session, (t) => ({
+                ...t,
+                privs: upsertConv(t.privs, to, (c) => c ?? { to: [...to].sort(), lines: [], unread: false }),
+                privSel: partnersKey(to),
+              }))
+            }
+            onSend={(to, text) => sendPriv(tab.session, to, text)}
+          />
+        );
+      case "settings":
+        return <SettingsPanel settings={settings} onSaved={setSettings} onClose={() => closeSide(tab.session)} />;
+      default:
+        return null;
+    }
+  };
+
   // 看板の画面はタブごとに作り、裏のタブの分は隠して書きかけを残す(#63)。
   // モダンではログの枠が小さいので、ログ欄でなく main 窓いっぱいに重ねる
   const boards = tabs
@@ -1782,7 +1876,7 @@ export function App() {
           }}
         />
       )}
-      {settingsOpen && (
+      {settingsOpen && !tab && (
         <SettingsPanel settings={settings} onSaved={setSettings} onClose={() => setSettingsOpen(false)} />
       )}
       {downloadOpen && <DownloadPanel onClose={() => setDownloadOpen(false)} />}
@@ -1805,13 +1899,15 @@ export function App() {
           }
         />
       )}
-      <TabBar tabs={tabs} active={active} onSelect={setActive} onClose={askClose} onSettings={() => setSettingsOpen(true)} />
+      <TabBar tabs={tabs} active={active} onSelect={setActive} onClose={askClose} onSettings={tab ? undefined : () => setSettingsOpen(true)} />
       {tab ? (
         <div
           className="main-body modern"
           // ログの高さと幅は main-body に置き、魔法の列もログの幅を見て避ける (#169)
           style={{ "--log-h": `${logHeight}vh`, "--log-w": logWidth ? `${logWidth}px` : undefined } as React.CSSProperties}
         >
+        {/* 地図と、地図に重ねる物。サイドパネルを開くとこの欄が狭まる */}
+        <div className="stage">
         {mapPane && (
           <div className="modern-map">
             <MapView />
@@ -1855,7 +1951,7 @@ export function App() {
           />
         )}
         {tab.sign && <SignCard lines={tab.sign} author={tab.signAuthor ?? null} onClose={() => closeSign(tab.session)} />}
-        {!tab.bagOpen && (
+        {(
           <SpellBar
             spells={tab.spells ?? []}
             waiting={!!tab.spellWaiting}
@@ -1878,74 +1974,14 @@ export function App() {
             </button>
           </div>
         )}
-        {tab.items && !tab.bagOpen && (
-          <button type="button" className="bag-button" title="カバン(持ち物とインベントリ)" onClick={() => openBag(tab.session)}>
-            <ItemIcon index={BAG_ICON} size={32} />
-          </button>
-        )}
-        {/* Philly の地図の下のステータスの欄の「Status」と同じく、check と look を送る */}
-        {!tab.bagOpen && (
-          <button
-            type="button"
-            className={tab.items ? "bag-button status-button-modern" : "bag-button"}
-            title="ステータス(check と look)"
-            onClick={() => sendLines(tab.session, "check\nlook")}
-          >
-            <ItemIcon index={STATUS_ICON} size={32} />
-          </button>
-        )}
         {/* 右上の、仲間の一覧と依頼 (#193) を縦に並べる。左上は HUD で混み合う為 */}
-        {((!!tab.party?.length && !tab.partyOpen) || !!tab.quests?.length) && !tab.bagOpen && (
-          <div className={tab.privOpen ? "right-stack beside-priv" : "right-stack"}>
-            {!!tab.party?.length && !tab.partyOpen && (
-              <PartyHud members={tab.party} besidePriv={false} onOpen={() => update(tab.session, (t) => ({ ...t, partyOpen: true, bagOpen: false }))} />
+        {((!!tab.party?.length && tab.side !== "party") || !!tab.quests?.length) && (
+          <div className="right-stack">
+            {!!tab.party?.length && tab.side !== "party" && (
+              <PartyHud members={tab.party} onOpen={() => openSide(tab.session, "party")} />
             )}
             {tab.quests && <QuestHud quests={tab.quests} recent={tab.questRecent} />}
           </div>
-        )}
-        {tab.partyOpen && !tab.bagOpen && (
-          <PartyPanel
-            members={tab.party ?? []}
-            following={tab.following ?? null}
-            onFollow={(name) => (name ? startFollow(tab.session, name) : stopFollow(tab.session))}
-            onBye={() =>
-              void confirmBox("パーティを抜けます。\nよろしいですか？").then((ok) => ok && sendLine(tab.session, "bye"))
-            }
-            onClose={() => update(tab.session, (t) => ({ ...t, partyOpen: false }))}
-          />
-        )}
-        {tab.bagOpen && (
-          <BagPanel
-            items={tab.items ?? []}
-            bag={tab.bag ?? null}
-            message={tab.bagMessage ?? ""}
-            onPut={(slot) => sendBag(tab.session, `#ex-inv put ${slot}`)}
-            onGet={(no) => sendBag(tab.session, `#ex-inv get ${no}`)}
-            onDrop={(no, count) => sendBag(tab.session, `#ex-inv drop ${no} ${count}`)}
-            onOffer={() => offer(tab.session)}
-            floor={tab.floor}
-            onFloorLook={() => {
-              update(tab.session, (t) => ({ ...t, floor: t.floor ?? null }));
-              sendBag(tab.session, "#ex-inv floor");
-            }}
-            onFloorPick={(no) => sendBag(tab.session, `#ex-inv pick ${no}`)}
-            onFloorGet={(no) => {
-              // get の一覧は出さずに番号で選ぶ (番号は #ex-inv F と同じ数え方)
-              listFlow(tab.session).cancel += 1;
-              sendBag(tab.session, `get\n${no}`);
-            }}
-            onDropMany={(nos) => sendBag(tab.session, nos.map((no) => `#ex-inv drop ${no} 1`).join("\n"))}
-            onGetMany={(nos) => sendBag(tab.session, nos.map((no) => `#ex-inv get ${no}`).join("\n"))}
-            onUse={(no) => sendBag(tab.session, `#ex-inv use ${no}`)}
-            onEquip={(no) => sendBag(tab.session, `#ex-inv equip ${no}`)}
-            onDestroy={(items, names) =>
-              void confirmBox(`次の物を捨てます。捨てた物は戻せません。\n${names}`).then(
-                (ok) => ok && sendBag(tab.session, items.map(({ no, count }) => `#ex-inv destroy ${no} ${count}`).join("\n")),
-              )
-            }
-            onSend={(text) => sendItemLines(tab.session, text)}
-            onClose={() => update(tab.session, (t) => ({ ...t, bagOpen: false }))}
-          />
         )}
         <div className={logMax ? "log-area log-max" : "log-area"}>
           <LogHeight value={logHeight} onChange={setLogHeight} max={!!logMax} onMax={() => setLogMax(logMax ? 0 : 1)} />
@@ -2017,54 +2053,18 @@ export function App() {
             />
           )}
         </div>
-        {tabs
-          .filter((p) => p.privOpen || p.privs.some((c) => c.open))
-          .map((p) => (
-            // priv の窓は前に出す度に z が増えるので、層に閉じ込めてカバンや設定、確かめるダイアログを覆わないようにする (#140)
-            <div key={p.session} className="priv-layer" style={{ display: p.session === tab.session ? undefined : "none" }}>
-              {p.privOpen && (
-                <PrivLauncher
-                  convs={p.privs}
-                  users={p.users}
-                  self={p.self}
-                  onShow={(key) => updateConv(p.session, key, (c, t) => ({ ...c, open: true, min: false, unread: false, z: topZ(t.privs) }))}
-                  onOpen={(to) =>
-                    update(p.session, (t) => ({
-                      ...t,
-                      privs: upsertConv(t.privs, to, (c) => ({
-                        ...(c ?? { to: [...to].sort(), lines: [], unread: false }),
-                        open: true,
-                        min: false,
-                        z: topZ(t.privs),
-                      })),
-                    }))
-                  }
-                  onClose={() => update(p.session, (t) => ({ ...t, privOpen: false }))}
-                />
-              )}
-              {p.privs
-                .filter((c) => c.open)
-                .map((c, i) => {
-                  const key = partnersKey(c.to);
-                  return (
-                    <PrivWindow
-                      key={key}
-                      conv={c}
-                      index={i}
-                      onSend={(text) => sendPriv(p.session, c.to, text)}
-                      onFront={() =>
-                        updateConv(p.session, key, (c, t) =>
-                          (c.z ?? 0) >= topZ(t.privs) - 1 && !c.unread ? c : { ...c, unread: false, z: topZ(t.privs) },
-                        )
-                      }
-                      onMove={(x, y) => updateConv(p.session, key, (c) => ({ ...c, x, y }))}
-                      onMin={(min) => updateConv(p.session, key, (c) => ({ ...c, min, unread: false }))}
-                      onClose={() => updateConv(p.session, key, (c) => ({ ...c, open: false, unread: false }))}
-                    />
-                  );
-                })}
-            </div>
-          ))}
+        </div>
+        {tab.side && (
+          <SidePanel tab={tab.side} onClose={() => closeSide(tab.session)}>
+            {sideContent(tab)}
+          </SidePanel>
+        )}
+        <SideRail
+          open={tab.side ?? null}
+          tabs={tab.items ? ["bag", "status", "party", "priv", "settings"] : ["status", "party", "priv", "settings"]}
+          badge={[...(tab.privs.some((c) => c.unread) ? (["priv"] as const) : [])]}
+          onToggle={(t) => toggleSide(tab.session, t)}
+        />
         </div>
       ) : (
         <CharacterList

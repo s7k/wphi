@@ -1031,61 +1031,70 @@ body {
   flex: 1;
 }
 
-.priv-panel {
-  width: 300px;
-  display: flex;
-  flex-direction: column;
-  border-left: 3px solid #d4d0c8;
-  background: #d4d0c8;
-  min-height: 0;
-}
-
-.priv-head {
-  display: flex;
-  justify-content: space-between;
-  padding: 2px 4px;
-  font-weight: bold;
-}
-
 .priv-convs {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px;
-  padding: 2px;
+  gap: 4px;
+}
+
+.priv-convs button {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  color: #ddd;
+  background: rgb(255 255 255 / 8%);
+  border: 1px solid rgb(255 255 255 / 25%);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.priv-convs button svg {
+  margin: 0;
 }
 
 .priv-convs button.active {
-  background: #fff;
-  border-style: inset;
+  color: #fff;
+  background: rgb(255 255 255 / 24%);
+  border-color: rgb(255 255 255 / 55%);
 }
 
 .priv-convs button.unread {
-  background: #ffd0d0;
+  background: #6a3434;
+  border-color: #ff8a7a;
 }
 
 .priv-log {
   flex: 1;
   overflow-y: auto;
-  border: 2px inset #fff;
   min-height: 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 35%);
 }
 
-.priv-input {
-  margin: 2px 0;
+.priv-input,
+.priv-users > button {
+  padding: 4px 8px;
+  color: #fff;
+  background: #1c242c;
+  border: 1px solid #44505c;
+  border-radius: 6px;
 }
 
 .priv-users {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 2px;
-  max-height: 30%;
+  gap: 6px;
 }
 
 .priv-users-list {
+  flex: 1;
   overflow-y: auto;
-  background: #fff;
-  border: 2px inset #fff;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 35%);
 }
 
 .priv-users-list label {
@@ -1468,8 +1477,196 @@ button > svg:only-child,
   color: inherit;
 }
 
+/* 地図を出している間の本文。左に地図の欄 (.stage)、右にサイドパネルとアイコンの列を並べる */
 .main-body.modern {
   position: relative;
+  flex-direction: row;
+}
+
+/* 地図と、地図に重ねる物 (HUD・ログ・魔法の列・店など) の欄。サイドパネルを開くと狭まる */
+.stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+/* 右のサイドパネル (SidePanel.tsx)。地図に重ねず横に置く */
+.side-panel {
+  flex: none;
+  /* 1280px の窓で、地図の欄に魔法の列が 1 行で収まる幅 */
+  width: min(340px, 40vw);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  color: #fff;
+  background: #141a20;
+  border-left: 1px solid #000;
+}
+
+.side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px 6px 14px;
+  font-weight: bold;
+  border-bottom: 1px solid rgb(255 255 255 / 12%);
+}
+
+.side-head button {
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.side-head button:hover {
+  background: rgb(255 255 255 / 12%);
+}
+
+.side-head svg {
+  margin: 0;
+}
+
+.side-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 中に入れる部品は、浮かべていた時の枠と位置を外す */
+.side-body > .bag-panel,
+.side-body > .settings-panel {
+  position: static;
+  flex: 1;
+  min-height: 0;
+  width: auto;
+  inset: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+/* 右端のアイコンの列。閉じている間も出す */
+.side-rail {
+  flex: none;
+  width: 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  background: #0c1014;
+  border-left: 1px solid #000;
+}
+
+.side-rail-button {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: #cfd6dc;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.side-rail-button svg {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+}
+
+.side-rail-button:hover {
+  background: rgb(255 255 255 / 10%);
+}
+
+.side-rail-button[aria-pressed="true"] {
+  background: rgb(255 255 255 / 16%);
+  border-color: rgb(255 255 255 / 35%);
+  color: #fff;
+}
+
+/* 設定は列の一番下に置く */
+.side-rail-last {
+  margin-top: auto;
+}
+
+.side-rail-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff5a4a;
+  box-shadow: 0 0 0 2px #0c1014;
+}
+
+/* ステータスのタブ */
+.status-view {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  overflow-y: auto;
+}
+
+.status-name {
+  font-size: 15px;
+  font-weight: bold;
+}
+
+.status-view dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 16px;
+  margin: 4px 0;
+}
+
+.status-view dl > div {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid rgb(255 255 255 / 10%);
+}
+
+.status-view dt {
+  color: rgb(255 255 255 / 65%);
+}
+
+.status-view dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.status-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.status-view > .bag-offer {
+  float: none;
+  align-self: flex-start;
+  padding: 4px 12px;
+}
+
+/* priv のタブ。上に会話の一覧、下に選んだ会話か、相手を選ぶ欄 */
+.priv-pane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px 10px;
 }
 
 .modern-map {
@@ -1620,7 +1817,7 @@ button > svg:only-child,
 }
 
 /* ログ。透過の入った白い角丸の枠で囲み、高さは右上のボタンで選ぶ(--log-h) */
-.main-body.modern > .log-area {
+.stage > .log-area {
   position: absolute;
   left: 16px;
   bottom: 12px;
@@ -1676,7 +1873,7 @@ button > svg:only-child,
 }
 
 /* ログを窓いっぱいに広げてログだけ見るモード。地図が透けない様に背景を濃くし、右上のボタンと魔法の列も隠す */
-.main-body.modern > .log-area.log-max {
+.stage > .log-area.log-max {
   left: 16px;
   right: 16px;
   top: 16px;
@@ -1746,15 +1943,6 @@ button > svg:only-child,
 
 .log-height button[aria-pressed="true"] {
   background: rgb(255 255 255 / 28%);
-}
-
-/* priv の欄は右に重ねる。上は方角の下から */
-.main-body.modern .priv-panel {
-  position: absolute;
-  top: 64px;
-  right: 16px;
-  bottom: 12px;
-  z-index: 4;
 }
 
 /* 入力欄とボタンは一番下。地図が透けて見えるよう暗くするだけ */
@@ -2040,34 +2228,6 @@ button > svg:only-child,
   flex: 1;
 }
 /* カバン(BagPanel.tsx)。看板の札(.sign-card)と同じ見た目で、右に寄せる */
-/* 方角(右上)の左へ横に並べる。下へ並べると、右に開く priv の欄の閉じるボタンに重なる */
-.bag-button {
-  position: absolute;
-  top: 6px;
-  right: 64px;
-  z-index: 5;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  color: #fff;
-  /* 茶色のリュックが目立つよう、明るい地にする */
-  background: rgb(240 234 220 / 92%);
-  border: 1.5px solid rgb(0 0 0 / 55%);
-  border-radius: 50%;
-  box-shadow: 0 2px 6px rgb(0 0 0 / 40%);
-  cursor: pointer;
-}
-
-/* カバンのボタンの左に並べる */
-.status-button-modern {
-  right: 114px;
-}
-
-.bag-button:hover {
-  background: rgb(255 252 244);
-}
 
 .bag-panel {
   position: absolute;
@@ -2464,11 +2624,6 @@ button > svg:only-child,
   cursor: pointer;
 }
 
-/* priv の欄(幅 300px と左の枠 3px)を開いている間は、その左に出す */
-.right-stack.beside-priv {
-  right: 327px;
-}
-
 .party-name {
   display: flex;
   align-items: center;
@@ -2604,69 +2759,6 @@ button > svg:only-child,
 }
 
 /* priv の相手ごとの窓(PrivPanel.tsx の PrivWindow)。main 窓の本文の中に浮かべる */
-/* priv の窓と欄の層。中の z は層の外へ出ない。カバン (11) と地図のメニュー (12) より下 (#140) */
-.priv-layer {
-  position: absolute;
-  inset: 0;
-  z-index: 9;
-  isolation: isolate;
-  pointer-events: none;
-}
-
-.priv-layer > * {
-  pointer-events: auto;
-}
-
-.priv-window {
-  position: absolute;
-  width: 300px;
-  height: 260px;
-  display: flex;
-  flex-direction: column;
-  background: #d4d0c8;
-  border: 2px outset #fff;
-  box-shadow: 0 4px 12px rgb(0 0 0 / 35%);
-}
-
-.priv-window.min {
-  height: auto;
-}
-
-.priv-window-head {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px 4px;
-  font-weight: bold;
-  color: #fff;
-  background: #0a246a;
-  cursor: move;
-  user-select: none;
-  touch-action: none;
-}
-
-.priv-window-head.unread {
-  background: #a02020;
-}
-
-.priv-window-head span {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.priv-window-head button {
-  display: grid;
-  place-items: center;
-  padding: 0 2px;
-  cursor: pointer;
-}
-
-.priv-window-head svg {
-  width: 14px;
-  height: 14px;
-}
 
 /* 魔法の列 (SpellBar.tsx)。モダンの地図の右下に、覚えている呪文をアイコンで並べる */
 .spell-bar {
@@ -2889,4 +2981,19 @@ button > svg:only-child,
 
 .party-follow[aria-pressed="true"] {
   background: rgb(134 209 90 / 35%);
+}
+
+/* サイドパネルのログ (priv)。スキンのログの CSS (body の地と文字の色) より優先して暗い地にし、色の付いた文字は白へ寄せる */
+.main .side-panel .phi-log {
+  color: #fff;
+  background: rgb(0 0 0 / 35%);
+}
+
+.main .side-panel .phi-log [data-lc] {
+  color: var(--lc) !important;
+}
+
+/* 見出しはサイドパネルが出す */
+.side-body .board-title {
+  display: none;
 }

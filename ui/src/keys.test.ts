@@ -111,11 +111,10 @@ test("北固定の斜めは、縦を向きを変えない go n / go s にして�
   assert.deepEqual(stepCommands(["8", "6"], "none", false), [moveCommand("8", "none", false), moveCommand("6", "none", false)]);
 });
 
-test("Esc は上に重なっている方から閉じ、何も開いていなければついて行くのをやめる", () => {
-  assert.equal(escapeTarget({ bagOpen: true, sign: ["x"], privOpen: true }, true), "bag");
-  assert.equal(escapeTarget({ partyOpen: true, sign: ["x"] }, false), "party");
-  assert.equal(escapeTarget({ sign: ["x"], privOpen: true }, true), "sign");
-  assert.equal(escapeTarget({ sign: null, privOpen: true }, true), "priv");
+test("Esc はサイドパネル、地図に重ねた画面の順に閉じ、何も開いていなければついて行くのをやめる", () => {
+  assert.equal(escapeTarget({ side: "bag", sign: ["x"], shop: [] }, true), "side");
+  assert.equal(escapeTarget({ side: null, sign: ["x"], shop: [] }, false), "shop");
+  assert.equal(escapeTarget({ side: null, sign: ["x"] }, true), "sign");
   assert.equal(escapeTarget({}, true), "follow");
   assert.equal(escapeTarget(undefined, false), null);
   assert.deepEqual(stepCommands(["8", "6"], "none", true, true), ["go ne"], "斜めの 1 行 (#196)");

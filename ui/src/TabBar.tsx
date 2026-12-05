@@ -6,7 +6,8 @@ export function TabBar(props: {
   active: number | null;
   onSelect: (s: number | null) => void;
   onClose: (s: number) => void;
-  onSettings: () => void;
+  /** キャラを選ぶ画面の設定のボタン。タブを開いている間は右のアイコンの列から開くので出さない */
+  onSettings?: () => void;
 }) {
   return (
     <div className="tab-bar">
@@ -39,10 +40,12 @@ export function TabBar(props: {
       <button className="tab" title="キャラを選んで接続する" onClick={() => props.onSelect(null)}>
         <Plus />
       </button>
-      <button className="tab tab-settings" onClick={props.onSettings}>
-        <SettingsIcon />
-        設定
-      </button>
+      {props.onSettings && (
+        <button className="tab tab-settings" onClick={props.onSettings}>
+          <SettingsIcon />
+          設定
+        </button>
+      )}
     </div>
   );
 }

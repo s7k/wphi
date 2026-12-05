@@ -2,7 +2,7 @@
 // 行の書式は phi_dm の docs/dev/protocol-v6.md の「呪文・持ち物・カバン」。v6 で、世界が有効にしている時だけ届く
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { lightenColors } from "./logLines.ts";
-import { Search, X } from "lucide-react";
+import { Search } from "lucide-react";
 import { PALETTE } from "./pixelIcons.ts";
 import type { FloorItem, ItemInfo } from "./protocol";
 import { SORTS, sortItems } from "./bagSort.ts";
@@ -196,6 +196,7 @@ export function BagPanel(props: {
   onFloorGet: (no: number) => void;
   /** サーバへ1行か複数行を送る(use・equip・unequip・put) */
   onSend: (text: string) => void;
+  /** 検索欄で Esc を押した時。パネルを閉じる */
   onClose: () => void;
 }) {
   const [sel, setSel] = useState<{ where: "hand" | "bag"; i: number } | null>(null);
@@ -218,9 +219,6 @@ export function BagPanel(props: {
   // 1 つ選んだ物も、一覧が届き直したら外す。番号のまま残すと、詰まった後の別の物を指し、捨てる・置くで別の物を送った
   useEffect(() => setSel((v) => (v?.where === "bag" ? null : v)), [props.bag]);
   useEffect(() => setSel((v) => (v?.where === "hand" ? null : v)), [props.items]);
-  // 開いた時はカバンへフォーカスを移す。キー (E) で開いた時も、Tab でカバンのボタンを辿れる様に
-  const closeButton = useRef<HTMLButtonElement>(null);
-  useEffect(() => closeButton.current?.focus(), []);
   // 手持ちの枠は 8 個に揃える
   const hand = Array.from({ length: 8 }, (_, i) => props.items[i] ?? null);
   // カバンは番号(1 から)を保ったまま、タブと検索で絞る
@@ -246,13 +244,7 @@ export function BagPanel(props: {
     if (detail.current) lightenColors(detail.current);
   }, [picked?.html]);
   return (
-    <div className="bag-panel" role="dialog" aria-label="カバン">
-      <div className="sign-head">
-        <span>カバン</span>
-        <button ref={closeButton} type="button" title="閉じる(Esc)" onClick={props.onClose}>
-          <X />
-        </button>
-      </div>
+    <div className="bag-panel">
       {/* 断られた理由。下に置くと一覧が長い時に見えなかったので、見出しのすぐ下に出す */}
       {props.message && (
         <p className="bag-note bag-message" role="status">

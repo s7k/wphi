@@ -38,9 +38,9 @@ await button("接続").first().click();
 await page.waitForFunction(() => window.guideReady === true, null, { timeout: 30000 });
 await page.waitForTimeout(800);
 await shot("priv");
-await page.locator(".priv-window-head button[title^='閉じる']").click();
+await page.locator(".side-close").click();
 await page.waitForTimeout(300);
-// 持ち物の行を流し、右上にカバンのボタンを出してから全体を撮る
+// 持ち物の行を流し、右のアイコンの列にカバンを出してから全体を撮る
 await page.evaluate(() => window.guideEffect("bag"));
 await page.waitForTimeout(400);
 await shot("main");
@@ -57,6 +57,10 @@ await button("足元を見る").click();
 await page.evaluate(() => window.guideEffect("fx-floor"));
 await page.waitForTimeout(300);
 await shot("bag-floor");
+// ステータス。右のアイコンの列から開く
+await page.locator("button[title=\"ステータス\"]").click();
+await page.waitForTimeout(200);
+await shot("status");
 await page.keyboard.press("Escape");
 await page.locator(".phi-log").focus();
 await page.keyboard.press("Escape");
@@ -158,7 +162,7 @@ await button("閉じる").click();
 // 地図の演出。行を流し、アニメーションを途中で止めて地図の周りを撮る。演出が消えるのを待ってから次へ。
 // ログと地名・HP・MP は地図に重なるので隠す
 await page.evaluate(() =>
-  document.querySelectorAll(".log-area, .modern-hud, .bag-button").forEach((e) => (e.style.visibility = "hidden")),
+  document.querySelectorAll(".log-area, .modern-hud").forEach((e) => (e.style.visibility = "hidden")),
 );
 // 自分は地図の真ん中にいる。Kotone が3マス東にいるので、右へ寄せて切り抜く
 const map = await page.locator("canvas").first().boundingBox();
@@ -194,7 +198,7 @@ await shot("target", { clip });
 await page.evaluate(() => document.getAnimations().forEach((a) => a.play()));
 await page.keyboard.press("Escape");
 await page.evaluate(() =>
-  document.querySelectorAll(".log-area, .modern-hud, .bag-button").forEach((e) => (e.style.visibility = "")),
+  document.querySelectorAll(".log-area, .modern-hud").forEach((e) => (e.style.visibility = "")),
 );
 
 // ログの絞り込み。演出で流した戦闘の行だけを出す

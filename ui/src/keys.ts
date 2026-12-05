@@ -369,23 +369,21 @@ export function menuAction(id: string): KeyAction | null {
 }
 
 /** Esc で閉じる物 */
-export type EscapeTarget = "bag" | "trade" | "talk" | "shop" | "party" | "sign" | "priv" | "follow" | "target";
+export type EscapeTarget = "side" | "trade" | "talk" | "shop" | "sign" | "follow" | "target";
 
 /**
- * Esc で閉じる物を、上に重なっている方から選ぶ (カバン 11、札 6)。
- * 札を先に閉じていた為、両方開いていると見えているカバンでなく裏の札が閉じた。画面が開いていなければ、ついて行くのをやめる
+ * Esc で閉じる物を選ぶ。右のサイドパネルを先に閉じ、次に地図に重ねた画面を閉じる。
+ * 画面が開いていなければ、ついて行くのをやめる
  */
 export function escapeTarget(
-  open: { bagOpen?: boolean; partyOpen?: boolean; sign?: unknown; privOpen?: boolean; target?: unknown; shop?: unknown; talk?: unknown; trade?: unknown } | undefined,
+  open: { side?: unknown; sign?: unknown; target?: unknown; shop?: unknown; talk?: unknown; trade?: unknown } | undefined,
   following: boolean,
 ): EscapeTarget | null {
-  if (open?.bagOpen) return "bag";
+  if (open?.side) return "side";
   if (open?.trade) return "trade";
   if (open?.talk) return "talk";
   if (open?.shop) return "shop";
-  if (open?.partyOpen) return "party";
   if (open?.sign) return "sign";
-  if (open?.privOpen) return "priv";
   if (following) return "follow";
   // 最後に対象を外す (#183)
   return open?.target ? "target" : null;
