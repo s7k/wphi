@@ -28,6 +28,7 @@ import { SettingsPanel } from "./SettingsPanel";
 import { capConvs, ulistRequest, partnersKey, privLines, privPartners, upsertConv, usersFromEvent, type User } from "./priv.ts";
 import { PrivPane, type PrivConv } from "./PrivPanel";
 import { SidePanel, SideRail, StatusView, type SideTab } from "./SidePanel";
+import { CommandPalette } from "./CommandPalette";
 import { ListOverlay } from "./ListOverlay";
 import { checkAll, listNo, listOk, moreNo, moveListCursor, receiveList, type ListFlow, type ListState } from "./list.ts";
 import { trace } from "./trace.ts";
@@ -285,6 +286,7 @@ export function App() {
   // ログ欄の右クリックメニュー(#81)
   const [logMenu, setLogMenu] = useState<LogMenuAt | null>(null);
   const [findOpen, setFindOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
   const reload = () =>
     invoke<Store>("list_characters")
@@ -864,6 +866,12 @@ export function App() {
         document.querySelector<HTMLInputElement>(".log-find input")?.select();
         return;
       }
+      // コマンドパレット(Ctrl+K、macOS は Cmd+K)。入力欄にいても開く
+      if (e.type === "keydown" && e.code === "KeyK" && (isMac() ? e.metaKey : e.ctrlKey) && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        setPaletteOpen(true);
+        return;
+      }
       if (e.isComposing || isTextTarget(e)) return;
       // カバンなどの窓の中では、Tab は窓のボタンを順に辿る (入力欄へ飛ばすと、キーでは窓のボタンに届かなかった)
       if (e.code === "Tab" && (e.target as Element | null)?.closest?.("[role=dialog]")) return;
@@ -963,6 +971,7 @@ export function App() {
       if (id === "open-log-dir" && session !== null) return void openLogDir(session);
       if (id === "priv") return togglePriv(session);
       if (id === "log-find") return setFindOpen(true);
+      if (id === "palette") return setPaletteOpen(true);
       const label = tabOf(session)?.label ?? "";
       if (id === "open-char-dir") return void invoke("open_character_dir", { label }).catch((e) => fail(String(e)));
       if (id === "ss-map" || id === "ss-eagleeye")
@@ -1751,6 +1760,19 @@ export function App() {
   const openLogDir = (session: number) =>
     invoke("open_log_dir", { label: tabOf(session)?.label ?? "" }).catch((e) => append(session, systemNg(String(e))));
 
+  /** 超魔法のメニュー。macOS の窓の中のメニューとコマンドパレットに足す */
+  const masterModel = masterShown
+    ? {
+        name: masterMenu.caption,
+        items: masterMenu.menus.flatMap((m, i) => [
+          { id: "", text: m.caption, check: false },
+          ...m.items.map((it, j) =>
+            it === "-" ? { id: "-", text: "", check: false } : { id: `mm:${i}:${j}`, text: it.caption, check: false },
+          ),
+        ]),
+      }
+    : null;
+
   /** サイドパネルの中身 */
   const sideContent = (tab: Tab) => {
     switch (tab.side) {
@@ -1883,24 +1905,8 @@ export function App() {
       )}
       {downloadOpen && <DownloadPanel onClose={() => setDownloadOpen(false)} />}
       <style>{logCss}</style>
-      {isMac() && (
-        <MenuBar
-          checked={menuChecked}
-          extra={
-            masterShown
-              ? {
-                  name: masterMenu.caption,
-                  items: masterMenu.menus.flatMap((m, i) => [
-                    { id: "", text: m.caption, check: false },
-                    ...m.items.map((it, j) =>
-                      it === "-" ? { id: "-", text: "", check: false } : { id: `mm:${i}:${j}`, text: it.caption, check: false },
-                    ),
-                  ]),
-                }
-              : null
-          }
-        />
-      )}
+      {isMac() && <MenuBar checked={menuChecked} extra={masterModel} />}
+      {paletteOpen && <CommandPalette extra={masterModel} checked={menuChecked} onClose={() => setPaletteOpen(false)} />}
       <TabBar tabs={tabs} active={active} onSelect={setActive} onClose={askClose} onSettings={tab ? undefined : () => setSettingsOpen(true)} />
       {tab ? (
         <div

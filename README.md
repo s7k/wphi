@@ -62,6 +62,7 @@ Linux の AppImage は FUSE(Ubuntu では `libfuse2`)が要る。無い時は `A
 | T・Shift+T | 回転の地図・北固定の地図 |
 | Ctrl+Tab | 次のタブ |
 | Ctrl+F(macOS は Cmd+F) | ログを検索 |
+| Ctrl+K(macOS は Cmd+K) | メニューの操作を名前で探して実行する |
 
 メニューは Philly と同じ並びで、macOS では窓の中にも出す。
 マスターのキャラには超魔法のメニューも出る。項目は DM のマスター専用の魔法から WPHI で起こした物で、Philly の `MasterMagicMenu.xml` は読まない。

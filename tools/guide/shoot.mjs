@@ -221,6 +221,16 @@ await page.locator(".phi-log").focus();
 await page.keyboard.press("Escape");
 await page.waitForTimeout(300);
 
+// コマンドパレット。Ctrl+K で開き、名前で探す
+await page.locator(".phi-log").focus();
+await page.keyboard.press("Control+KeyK");
+await page.locator(".palette input").fill("カバン");
+await page.waitForTimeout(200);
+await shot("palette");
+await page.keyboard.press("Enter");
+await page.waitForTimeout(300);
+await page.keyboard.press("Escape");
+
 // 設定
 await button("設定").click();
 await page.waitForTimeout(300);

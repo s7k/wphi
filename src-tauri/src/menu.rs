@@ -21,7 +21,7 @@ type Table = &'static [(&'static str, &'static [(&'static str, &'static str)])];
 /// メニューの項目名。macOS はログの検索を Cmd+F で開くので、表記もそれに合わせる (#175)
 fn label(text: &str) -> String {
     if cfg!(target_os = "macos") {
-        text.replace("(Ctrl+F)", "(Cmd+F)")
+        text.replace("(Ctrl+F)", "(Cmd+F)").replace("(Ctrl+K)", "(Cmd+K)")
     } else {
         text.to_string()
     }
@@ -146,6 +146,8 @@ const MENUS: Table = &[
     (
         "ツール",
         &[
+            ("palette", "操作を名前で探す (Ctrl+K)"),
+            ("-", ""),
             ("open-config-dir", "設定フォルダを開く"),
             ("open-char-dir", "キャラのフォルダを開く"),
             ("-", ""),

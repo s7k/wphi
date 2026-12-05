@@ -3054,3 +3054,91 @@ button > svg:only-child {
 .side-body .board-title {
   display: none;
 }
+
+/* コマンドパレット (CommandPalette.tsx)。窓の上の方に重ねる */
+.palette-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 18;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 10vh;
+  background: rgb(0 0 0 / 30%);
+}
+
+.palette {
+  width: min(560px, calc(100% - 32px));
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 55%);
+  overflow: hidden;
+}
+
+.palette-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.palette-input svg {
+  margin: 0;
+  flex: none;
+}
+
+.palette-input input {
+  flex: 1;
+  font: inherit;
+  font-size: 15px;
+  color: inherit;
+  background: none;
+  border: 0;
+  outline: none;
+}
+
+.palette-list {
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.palette-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.palette-list li[aria-selected="true"] {
+  background: rgb(255 255 255 / 12%);
+}
+
+.palette-menu {
+  flex: none;
+  width: 6em;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.palette-text {
+  flex: 1;
+}
+
+.palette-check {
+  color: #8fd18f;
+}
+
+.palette-none {
+  color: var(--text-dim);
+  cursor: default;
+}
