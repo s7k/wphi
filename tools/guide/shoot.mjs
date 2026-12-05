@@ -52,6 +52,12 @@ await page.waitForTimeout(300);
 await page.locator(".bag-tile").nth(0).click();
 await page.waitForTimeout(200);
 await shot("bag");
+// カバンの選択モード。カバンの中の物を3つ選ぶ
+await button("選ぶ").click();
+for (const i of [0, 4, 5]) await page.locator(".bag-store .bag-tile").nth(i).click();
+await page.waitForTimeout(200);
+await shot("bag-select");
+await button("選ぶのをやめる").click();
 // カバンの足元の欄。「足元を見る」で #ex-inv floor を送り、足元の物の行を流す
 await button("足元を見る").click();
 await page.evaluate(() => window.guideEffect("fx-floor"));
