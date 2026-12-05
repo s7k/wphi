@@ -2671,7 +2671,11 @@ button > svg:only-child {
   gap: 2px;
   padding: 8px 10px;
   font-size: 13px;
-  background: rgb(255 255 255 / 8%);
+  /* 一覧が長くても、選んだ物の情報をスクロールせずに見せる。下に貼り付け、後ろの一覧が透けない色にする */
+  position: sticky;
+  bottom: 0;
+  background: #23272b;
+  box-shadow: 0 -6px 10px rgb(16 20 24 / 80%);
   border-radius: 8px;
 }
 
