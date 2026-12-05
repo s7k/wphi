@@ -59,7 +59,7 @@ export type Settings = {
   autoUseSkill: boolean;
 };
 
-/** モダンの左上に出せるステータス。設定の画面の並びと、出す順 */
+/** 地図の左上に出せるステータス。設定の画面の並びと、出す順 */
 export const HUD_STATS: [string, string][] = [
   ["hp", "HP"],
   ["mp", "MP"],
@@ -68,7 +68,7 @@ export const HUD_STATS: [string, string][] = [
   ["lv", "レベル (Fighter・Wizard・Merchant・Creater)"],
 ];
 
-/** 表示のメニューでチェックの付く項目を切り替えた時と、設定を保存した時に、Rust が設定の全体を全部の窓へ送る */
+/** 設定を保存した時に、Rust が設定の全体を全部の窓へ送る */
 export const EXPERIMENT_EVENT = "phi-experiment";
 
 /** 既定値は Rust の Settings::default() を書き出した物(settings.rs のテストが書き直す。#38) */
@@ -102,19 +102,4 @@ export function shortcutText(
   if (!f) return null;
   const text = (inList ? s.listShortcuts : s.shortcuts)[Number(f[1]) - 8];
   return text ? unescape(text) : null;
-}
-
-/** base から変えた項目の名前 */
-export function changedKeys(base: Settings, edited: Settings): (keyof Settings)[] {
-  return (Object.keys(edited) as (keyof Settings)[]).filter((k) => JSON.stringify(edited[k]) !== JSON.stringify(base[k]));
-}
-
-/**
- * 今の設定 current に、設定の画面で変えた項目 keys だけを edited から重ねる。
- * 写しを丸ごと保存すると、画面を開いている間に表示メニューで変えた値 (窓の形など) を元に戻した (#138)
- */
-export function mergeChanged(current: Settings, edited: Settings, keys: (keyof Settings)[]): Settings {
-  const next: Settings = { ...current };
-  for (const k of keys) (next as Record<string, unknown>)[k] = edited[k];
-  return next;
 }

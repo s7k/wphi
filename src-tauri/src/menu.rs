@@ -10,19 +10,8 @@ use tauri::{
 };
 
 pub const MENU_EVENT: &str = "phi-menu";
-/// 設定を切り替える、チェックの付く項目。main.rs が設定に書き、EXPERIMENT_EVENT で設定の全体を全部の窓へ知らせる
-pub const MAP_EFFECTS: &str = "map-effects";
-pub const MAP_VARIETY: &str = "map-variety";
+/// 設定を保存した時に、設定の全体を全部の窓へ知らせるイベント (地図とイーグルアイも拡大率などを読む)
 pub const EXPERIMENT_EVENT: &str = "phi-experiment";
-
-/// 切り替える項目の、設定の値
-pub fn experiment<'a>(s: &'a mut crate::settings::Settings, id: &str) -> Option<&'a mut bool> {
-    match id {
-        MAP_EFFECTS => Some(&mut s.map_effects),
-        MAP_VARIETY => Some(&mut s.map_variety),
-        _ => None,
-    }
-}
 /// 今の表示のモードにチェックを付ける項目。モードはサーバが決めるので、UI が地図を受けるたびに set_view_checks で付け直す
 const VIEW_CHECKS: [&str; 2] = ["map-turn", "map-solid"];
 
@@ -152,10 +141,6 @@ const MENUS: Table = &[
             ("-", ""),
             ("map-turn", "回転の地図 (T)"),
             ("map-solid", "北固定の地図 (Shift+T)"),
-            ("-", ""),
-            (MAP_EFFECTS, "吹き出しと HP・MP の増減を地図に出す"),
-            ("-", ""),
-            (MAP_VARIETY, "地図の木と草に揺らぎを付ける(試験中)"),
         ],
     ),
     (
@@ -314,15 +299,14 @@ pub fn model() -> Vec<MenuModel> {
                 .map(|(id, text)| MenuItemModel {
                     id: id.to_string(),
                     text: label(text),
-                    check: experiment(&mut crate::settings::Settings::default(), id).is_some() || VIEW_CHECKS.contains(id),
+                    check: VIEW_CHECKS.contains(id),
                 })
                 .collect(),
         })
         .collect()
 }
 
-pub fn build<R: Runtime>(app: &AppHandle<R>, settings: &crate::settings::Settings) -> tauri::Result<Menu<R>> {
-    let mut settings = settings.clone();
+pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let menu = Menu::new(app)?;
     // macOS は窓ごとのメニューを出さず、画面の上のアプリのメニューを使う。先頭の項目はアプリ名の項目になるので、
     // アプリ名の項目を先に置く。編集の項目が無いと、入力欄で Cmd+C・Cmd+V が効かない
@@ -376,16 +360,8 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, settings: &crate::settings::Setting
         for (id, text) in *items {
             if *id == "-" {
                 sub.append(&PredefinedMenuItem::separator(app)?)?;
-            } else if experiment(&mut settings, id).is_some() || VIEW_CHECKS.contains(id) {
-                let checked = experiment(&mut settings, id).is_some_and(|v| *v);
-                sub.append(&CheckMenuItem::with_id(
-                    app,
-                    *id,
-                    label(text),
-                    true,
-                    checked,
-                    None::<&str>,
-                )?)?;
+            } else if VIEW_CHECKS.contains(id) {
+                sub.append(&CheckMenuItem::with_id(app, *id, label(text), true, false, None::<&str>)?)?;
             } else {
                 sub.append(&MenuItem::with_id(app, *id, label(text), true, None::<&str>)?)?;
             }
@@ -404,7 +380,7 @@ mod tests {
         let m = model();
         let view = m.iter().find(|s| s.name == "表示").unwrap();
         let check = |id: &str| view.items.iter().find(|i| i.id == id).unwrap().check;
-        assert!(check("map-turn") && check(MAP_EFFECTS) && check(MAP_VARIETY));
+        assert!(check("map-turn") && check("map-solid"));
         assert!(!check("map"));
     }
 }

@@ -692,23 +692,6 @@ fn select_menu(app: &tauri::AppHandle, id: &str) {
         exit_app(app);
         return;
     }
-    if menu::experiment(&mut settings::Settings::default(), id).is_some() {
-        let saved = settings_path(app).and_then(|p| {
-            jsonfile::update(&p, |s: &mut settings::Settings| {
-                if let Some(v) = menu::experiment(s, id) {
-                    *v = !*v;
-                }
-                Ok(s.clone())
-            })
-        });
-        match saved {
-            Ok(s) => {
-                let _ = app.emit(menu::EXPERIMENT_EVENT, s);
-            }
-            Err(e) => eprintln!("設定を保存出来ません: {e}"),
-        }
-        return;
-    }
     let _ = app.emit_to("main", menu::MENU_EVENT, id.to_string());
 }
 
@@ -878,10 +861,7 @@ fn main() {
             app.manage(Mutex::new(Arc::new(load_assets(app.handle())?)));
             app.manage(Mutex::new(Arc::new(load_sounds(app.handle()))));
             // メニューバーは main 窓だけに付ける
-            let settings = settings_path(app.handle())
-                .map(|p| settings::Settings::load(&p))
-                .unwrap_or_default();
-            let bar = menu::build(app.handle(), &settings)?;
+            let bar = menu::build(app.handle())?;
             // macOS は窓ごとのメニューを出さないので、アプリのメニューにする(どの窓が前でも出る)
             #[cfg(target_os = "macos")]
             app.set_menu(bar)?;

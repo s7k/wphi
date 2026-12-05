@@ -21,7 +21,7 @@ import { alertBox, confirmBox, MessageDialogHost } from "./MessageDialog";
 import { assetUrl } from "./asset";
 import { MAP_POP_EVENT, newPopState, popsFromLine, stripTags } from "./mapPop.ts";
 import { BoardEditor } from "./BoardEditor";
-import { DEFAULT_SETTINGS, EXPERIMENT_EVENT, shortcutText, type Settings } from "./settings.ts";
+import { DEFAULT_SETTINGS, shortcutText, type Settings } from "./settings.ts";
 import { DownloadPanel } from "./DownloadPanel";
 import { MapView } from "./map";
 import { SettingsPanel } from "./SettingsPanel";
@@ -262,18 +262,6 @@ export function App() {
   }, []);
   useEffect(() => {
     invoke<Settings>("get_settings").then(setSettings).catch(console.error);
-    // 表示のメニューで切り替えた分を覚える。覚えないと、設定の画面で保存した時に元に戻す
-    const smooth = listen<Settings>(EXPERIMENT_EVENT, (e) =>
-      setSettings((s) => ({
-        ...s,
-        smoothMove: e.payload.smoothMove,
-        mapVariety: e.payload.mapVariety,
-        mapEffects: e.payload.mapEffects,
-      })),
-    );
-    return () => {
-      smooth.then((f) => f());
-    };
   }, []);
   const [error, setError] = useState("");
   /** 失敗を知らせる。キャラの一覧の上と、タブを開いていれば今のタブのログにも出す。一覧の上だけだと、
@@ -707,8 +695,6 @@ export function App() {
     ({
       "map-turn": viewMode?.turn,
       "map-solid": viewMode && !viewMode.turn,
-      "map-effects": settings.mapEffects,
-      "map-variety": settings.mapVariety,
     })[id] ?? false;
   const syncViewChecks = (force = false) => {
     const s = activeRef.current === null ? undefined : mapStates.current.get(activeRef.current);

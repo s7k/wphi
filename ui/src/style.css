@@ -5,6 +5,13 @@
  * 游ゴシックは線が細く、メイリオは古く見えるので最後のフォールバックにする。英数字は Windows では Segoe UI
  */
 :root {
+  /* 暗い画面の色。地図を出している間の部品と、設定・確かめる窓で使う */
+  --surface: #141a20;
+  --surface-2: #1c242c;
+  --line: rgb(255 255 255 / 14%);
+  --line-strong: rgb(255 255 255 / 35%);
+  --text: #e8ecef;
+  --text-dim: rgb(255 255 255 / 65%);
   --ui-font: "Noto Sans JP", "Noto Sans CJK JP", "Segoe UI Variable Text", "Segoe UI", "BIZ UDPGothic", system-ui,
     "Yu Gothic UI", "Meiryo UI", "Meiryo", sans-serif;
 }
@@ -1144,23 +1151,69 @@ body {
   zoom: 2;
 }
 
-/* 設定画面。main 窓に重ねる */
+/* 設定画面。キャラを選ぶ画面では窓に重ね、地図を出している間は右のサイドパネルに入れる */
 .settings-panel {
   position: absolute;
   inset: 24px;
   display: flex;
   flex-direction: column;
-  background: #d4d0c8;
-  border: 2px outset #fff;
-  box-shadow: 0 2px 12px rgb(0 0 0 / 35%);
-  /* 設定と取得の画面。モダンで地図に重ねる物(方角・ログ・札 3〜6)より上、確かめる窓(.ask-backdrop 20)より下 */
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid #000;
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 45%);
+  /* 地図に重ねる物(方角・ログ・札 3〜6)より上、確かめる窓(.ask-backdrop 20)より下 */
   z-index: 15;
+  color-scheme: dark;
+}
+
+.settings-panel > .board-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px 8px 14px;
+  background: none;
+  border-bottom: 1px solid var(--line);
+}
+
+.settings-panel > .board-title button {
+  display: grid;
+  padding: 2px;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.settings-panel > .board-title svg {
+  margin: 0;
+}
+
+.settings-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.settings-tools .bag-search {
+  margin-left: 0;
+}
+
+.settings-tools .bag-search input {
+  width: 100%;
 }
 
 .settings-note {
   margin: 0;
   font-size: 12px;
-  color: #666;
+  color: var(--text-dim);
+}
+
+.settings-message {
+  margin: 0;
+  color: #ffd27a;
 }
 
 .settings-body {
@@ -1168,12 +1221,43 @@ body {
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px;
+  gap: 8px;
+  padding: 10px 12px;
 }
 
 .settings-body input[type="number"] {
-  width: 80px;
+  width: 64px;
+}
+
+.settings-body input:not([type]),
+.settings-body input[type="number"],
+.settings-body select,
+.settings-body button {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+
+.settings-body button {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+.settings-body table input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.settings-body th {
+  white-space: nowrap;
+  font-weight: normal;
+  color: var(--text-dim);
+  text-align: left;
 }
 
 /* 設定の見出しごとの枠 (#173) */
@@ -1183,8 +1267,13 @@ body {
   gap: 6px;
   margin: 0;
   padding: 6px 10px 10px;
-  border: 1px solid rgb(128 128 128 / 40%);
-  border-radius: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+/* 検索で隠した項目。display を決めた項目 (.settings-range など) も隠す */
+.settings-body [hidden] {
+  display: none !important;
 }
 
 .settings-group legend {

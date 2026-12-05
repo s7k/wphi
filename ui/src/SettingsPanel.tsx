@@ -1,59 +1,87 @@
-// 設定画面(Philly は Philly.ini を直接書き換える)。
+// 設定画面(Philly は Philly.ini を直接書き換える)。右のサイドパネルの設定のタブと、キャラを選ぶ画面に出す。
+// 変えた時点で保存する。保存のボタンは無い
 import { invoke } from "@tauri-apps/api/core";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { COPY_TOGGLES } from "./LogMenu";
 import { confirmBox } from "./MessageDialog";
-import { changedKeys, clampZoom, HUD_STATS, MAP_ZOOMS, mergeChanged, type Settings } from "./settings.ts";
-import { Import, Save, X } from "lucide-react";
+import { clampZoom, HUD_STATS, MAP_ZOOMS, type Settings } from "./settings.ts";
+import { Import, Search, X } from "lucide-react";
 
 /** 歩き出しの重さの段の名前 (walker.ts の WEIGHTS) */
 const WEIGHT_LABEL: Record<number, string> = { [-2]: "とても軽い", [-1]: "軽い", 0: "標準", 1: "重い", 2: "とても重い" };
 
+/** 見出し。上の切り替えのボタンの並び */
+const GROUPS = ["接続", "移動", "画面", "ログ", "戦闘", "魔法", "キー", "取り込み"] as const;
+
 export function SettingsPanel(props: { settings: Settings; onSaved: (s: Settings) => void; onClose: () => void }) {
-  const [s, setS] = useState(props.settings);
-  // 開いた時か保存した時の値。変えた項目を見分け、保存の時にそれだけを今の設定に重ねる。
-  // 写しを丸ごと保存すると、開いている間に表示メニューで変えた値を元に戻した (#138)
-  const [base, setBase] = useState(props.settings);
+  const s = props.settings;
   const [message, setMessage] = useState("");
-  const changed = changedKeys(base, s);
-  const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setS((p) => ({ ...p, [k]: v }));
+  // 見せる見出し (null なら全部) と、検索の言葉
+  const [group, setGroup] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const body = useRef<HTMLDivElement>(null);
+  // 続けて変えた時に、前の変更を消さない様に、最後に保存した値に重ねる
+  const latest = useRef(s);
+  latest.current = s;
+
+  /** 1つの項目を変えて、すぐ保存する。表示メニューやログの右クリックで変えた値は props.settings に入っているので消さない (#138) */
+  function set<K extends keyof Settings>(k: K, v: Settings[K]) {
+    let next = { ...latest.current, [k]: v };
+    next = { ...next, mapZoom: clampZoom(next.mapZoom), mapZoomM57: next.mapZoomM57 && clampZoom(next.mapZoomM57) };
+    latest.current = next;
+    props.onSaved(next);
+    invoke("save_settings", { settings: next }).catch((e) => setMessage(String(e)));
+  }
   const setAt = (k: "shortcuts" | "listShortcuts", i: number, v: string) =>
-    setS((p) => ({ ...p, [k]: p[k].map((x, j) => (j === i ? v : x)) }));
+    set(k, latest.current[k].map((x, j) => (j === i ? v : x)));
 
-  async function save(edited: Settings) {
-    try {
-      let next = mergeChanged(props.settings, edited, changed);
-      next = { ...next, mapZoom: clampZoom(next.mapZoom), mapZoomM57: clampZoom(next.mapZoomM57 || next.mapZoom) };
-      setS(next);
-      setBase(next);
-      await invoke("save_settings", { settings: next });
-      props.onSaved(next);
-      setMessage("保存しました");
-    } catch (e) {
-      setMessage(String(e));
+  // 検索。言葉を含まない項目 (label と note) を隠し、項目が残らない見出しも隠す
+  useEffect(() => {
+    const q = query.trim().toLowerCase();
+    for (const g of body.current?.querySelectorAll<HTMLElement>(".settings-group") ?? []) {
+      let any = false;
+      for (const item of g.querySelectorAll<HTMLElement>(":scope > label, :scope > div, :scope > p, :scope > table")) {
+        const hit = !q || (item.textContent ?? "").toLowerCase().includes(q) || (g.dataset.group ?? "").includes(q);
+        item.hidden = !hit;
+        any ||= hit;
+      }
+      g.hidden = !any || (group !== null && g.dataset.group !== group);
     }
-  }
+  }, [query, group, s]);
 
-  /** 保存していない変更があれば、捨ててよいか確かめてから閉じる (#138) */
-  function close() {
-    if (changed.length === 0) return props.onClose();
-    void confirmBox("保存していない変更があります。\n保存せずに閉じますか？").then((ok) => ok && props.onClose());
-  }
   return (
     // キーを Philly の操作にしない (AskDialog と同じ)。開いている間に Space で攻撃したり矢印で歩いたりした。
-    // Esc は他の画面 (札・カバン) と同じく閉じる
+    // Esc は他の画面と同じく閉じる
     <div
       className="settings-panel"
       onKeyDown={(e) => {
         e.stopPropagation();
-        if (e.key === "Escape" && !e.nativeEvent.isComposing && !document.querySelector(".ask-backdrop")) close();
+        if (e.key === "Escape" && !e.nativeEvent.isComposing && !document.querySelector(".ask-backdrop")) props.onClose();
       }}
       onKeyUp={(e) => e.stopPropagation()}
     >
-      <div className="board-title">設定</div>
-      <div className="settings-body">
+      <div className="board-title">
+        設定
+        <button type="button" title="閉じる(Esc)" onClick={props.onClose}>
+          <X />
+        </button>
+      </div>
+      <div className="settings-tools">
+        <label className="bag-search">
+          <Search size={14} />
+          <input value={query} placeholder="設定を探す" onChange={(e) => setQuery(e.target.value)} />
+        </label>
+        <div className="bag-tabs" role="tablist">
+          {[null, ...GROUPS].map((g) => (
+            <button key={g ?? "all"} type="button" role="tab" aria-selected={group === g} onClick={() => setGroup(g)}>
+              {g ?? "全部"}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="settings-body" ref={body}>
         {/* 見出しで分ける。一列に並べていた為、目的の項目を探すのに全部読む必要があった (#173) */}
-        <fieldset className="settings-group">
+        <fieldset className="settings-group" data-group="接続">
           <legend>接続</legend>
           <label>
             <input type="checkbox" checked={s.autoConnect} onChange={(e) => set("autoConnect", e.target.checked)} />
@@ -64,7 +92,7 @@ export function SettingsPanel(props: { settings: Settings; onSaved: (s: Settings
             違うホストのサーバの世界へ移る時に、キャラの ID を送ってよいか確かめる(オフだと確かめずに移った先のサーバへ ID を渡す)
           </label>
         </fieldset>
-        <fieldset className="settings-group">
+        <fieldset className="settings-group" data-group="移動">
           <legend>移動</legend>
           <label>
             <input type="checkbox" checked={s.smoothMove} onChange={(e) => set("smoothMove", e.target.checked)} />
@@ -92,7 +120,7 @@ export function SettingsPanel(props: { settings: Settings; onSaved: (s: Settings
             フルキーの 789 uio jkl m を移動に、- ; / ' を置く・拾う・装備・使うに使う(フルキー移動。テンキーと同じ)
           </label>
         </fieldset>
-        <fieldset className="settings-group">
+        <fieldset className="settings-group" data-group="画面">
           <legend>画面</legend>
           <div className="settings-hud">
             <span>画面の左上に出すステータス</span>
@@ -131,16 +159,21 @@ export function SettingsPanel(props: { settings: Settings; onSaved: (s: Settings
             </select>{" "}
             (ドットが崩れない整数倍だけ。拡大すると、v6 のサーバで見える範囲は狭くなる)
           </label>
-          {/* 画面の形などは表示メニューにだけあり、ここを探して見つからなかった (#137) */}
-          <p className="settings-note">
-            吹き出しの演出、木と草の揺らぎは、メニューの「表示」で切り替えます。
-          </p>
+          {/* 表示メニューにだけあった切り替えも、ここに置く。ここを探して見つからなかった (#137) */}
+          <label>
+            <input type="checkbox" checked={s.mapEffects} onChange={(e) => set("mapEffects", e.target.checked)} />
+            発言の吹き出しと、HP・MP の増減を地図のキャラの上に出す
+          </label>
+          <label>
+            <input type="checkbox" checked={s.mapVariety} onChange={(e) => set("mapVariety", e.target.checked)} />
+            地図の木と草に揺らぎを付ける(試験中)
+          </label>
           <label>
             <input type="checkbox" checked={s.taskBarFlash} onChange={(e) => set("taskBarFlash", e.target.checked)} />
             発言と priv が届いた時に、タスクバーを点滅させる
           </label>
         </fieldset>
-        <fieldset className="settings-group">
+        <fieldset className="settings-group" data-group="ログ">
           <legend>ログ</legend>
           <label>
             <input type="checkbox" checked={s.logSaveHtml} onChange={(e) => set("logSaveHtml", e.target.checked)} />
@@ -184,7 +217,7 @@ export function SettingsPanel(props: { settings: Settings; onSaved: (s: Settings
             ))}
           </div>
         </fieldset>
-        <fieldset className="settings-group">
+        <fieldset className="settings-group" data-group="戦闘">
           <legend>戦闘</legend>
           <label>
             自動攻撃を止める自分の HP{" "}
@@ -217,7 +250,7 @@ export function SettingsPanel(props: { settings: Settings; onSaved: (s: Settings
             自動攻撃で、技の待ちが明けていれば一番強い技を使う
           </label>
         </fieldset>
-        <fieldset className="settings-group">
+        <fieldset className="settings-group" data-group="魔法">
           <legend>魔法</legend>
           <label>
             <input
@@ -241,7 +274,7 @@ export function SettingsPanel(props: { settings: Settings; onSaved: (s: Settings
             超魔法メニューを、マスターでなくても出す(サーバの権限ファイルでマスターになった時)
           </label>
         </fieldset>
-        <fieldset className="settings-group">
+        <fieldset className="settings-group" data-group="キー">
           <legend>キー</legend>
           <table>
             <thead>
@@ -269,34 +302,27 @@ export function SettingsPanel(props: { settings: Settings; onSaved: (s: Settings
             Alt+G で送る言葉 <input value={s.altGWord} onChange={(e) => set("altGWord", e.target.value)} />
           </label>
         </fieldset>
-        {message && <p>{message}</p>}
-      </div>
-      <div className="board-buttons">
-        <button onClick={() => save(s)}>
-          <Save />
-          保存
-        </button>
-        <button
-          onClick={async () => {
-            // 取り込みはすぐ保存するので、編集中の値を捨ててよいか確かめる。確かめずに上書きしていた (#168)
-            if (changed.length > 0 && !(await confirmBox("保存していない変更は捨てます。\nPhilly.ini から取り込みますか？"))) return;
-            invoke<Settings>("import_philly_settings")
-              .then((next) => {
-                setS(next);
-                setBase(next);
-                props.onSaved(next);
-                setMessage("Philly.ini から取り込んで保存しました");
-              })
-              .catch((e) => setMessage(String(e)));
-          }}
-        >
-          <Import />
-          Philly.ini から取り込んで保存
-        </button>
-        <button onClick={close}>
-          <X />
-          閉じる
-        </button>
+        <fieldset className="settings-group" data-group="取り込み">
+          <legend>取り込み</legend>
+          <div>
+            <button
+              type="button"
+              onClick={async () => {
+                if (!(await confirmBox("今の設定を Philly.ini の値で上書きします。\nPhilly.ini から取り込みますか？"))) return;
+                invoke<Settings>("import_philly_settings")
+                  .then((next) => {
+                    props.onSaved(next);
+                    setMessage("Philly.ini から取り込んで保存しました");
+                  })
+                  .catch((e) => setMessage(String(e)));
+              }}
+            >
+              <Import />
+              Philly.ini から取り込む
+            </button>
+          </div>
+        </fieldset>
+        {message && <p className="settings-message">{message}</p>}
       </div>
     </div>
   );
