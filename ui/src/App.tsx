@@ -873,8 +873,8 @@ export function App() {
         return;
       }
       if (e.isComposing || isTextTarget(e)) return;
-      // カバンなどの窓の中では、Tab は窓のボタンを順に辿る (入力欄へ飛ばすと、キーでは窓のボタンに届かなかった)
-      if (e.code === "Tab" && (e.target as Element | null)?.closest?.("[role=dialog]")) return;
+      // サイドパネルや窓の中では、Tab はその中のボタンを順に辿る (入力欄へ飛ばすと、キーではボタンに届かなかった)
+      if (e.code === "Tab" && (e.target as Element | null)?.closest?.("[role=dialog], .side-panel")) return;
       if (onKey({ ...pick(e), type: e.type as "keydown" | "keyup" })) e.preventDefault();
     };
     document.addEventListener("keydown", onDom);
