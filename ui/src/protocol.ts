@@ -270,20 +270,11 @@ export type MapState = {
   walk?: { x: number; y: number; epoch: number; at: number; ms: number; bump?: { dx: number; dy: number; at: number } };
 };
 
-/**
- * map 窓のリストの操作(Philly の MapForm.cpp ListBoxMouseUp)。map 窓 → main 窓。
- * pick はその行を選んで送る、toggle はその行のチェックを切り替える、send はチェックした行を送る
- */
-export const MAP_LIST_EVENT = "phi-map-list";
-export type MapListAction = { type: "pick"; index: number } | { type: "toggle"; index: number } | { type: "send" };
-
 /** 世界移動の確かめへの答え(src-tauri/src/session.rs)。サーバへは送らない */
 export const TRANSFER_YES = "#wphi-transfer yes";
 export const TRANSFER_NO = "#wphi-transfer no";
 
-/** Tauri のイベント名(main → map) */
+/** Tauri のイベント名(App → 地図) */
 export const MAP_STATE_EVENT = "phi-map-state";
-/** Tauri のイベント名(map → main)。閉じるボタンで隠した時 */
-export const MAP_HIDDEN_EVENT = "phi-map-hidden";
 /** Tauri のイベント名(main → eagleeye) */
 export const EAGLE_EYE_EVENT = "phi-eagleeye";

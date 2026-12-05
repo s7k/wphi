@@ -261,21 +261,20 @@ PCGL は、同じ PCGL で配布する事を条件に、変更した二次著作
 
 ### 6.1 窓
 
-Tauri の窓は main・map・eagleeye の3枚にする。
-マップ窓は Philly と同じく1枚だけ作り(`Philly.cpp:83`)、アクティブなタブのキャラを表示する。
-map と eagleeye は、閉じるボタンで破棄せずに隠す。
+Tauri の窓は main・eagleeye の2枚にする。
+eagleeye は、閉じるボタンで破棄せずに隠す。
 
 | 窓 | Philly | 内容 |
 |---|---|---|
-| main | `MainForm.dfm` | メニューバー、キャラのタブ、ログ、入力欄、ステータスバー |
-| map | `MapForm.dfm` | マップ、横の領域、HP/MP とステータスのパネル、ステータスバー |
+| main | `MainForm.dfm`、`MapForm.dfm` | メニューバー、キャラのタブ。地図を窓いっぱいに描き、HP・MP、ログ、入力欄、魔法の列を重ねる |
 | eagleeye | `EagleEyeForm.dfm` | EagleEye の俯瞰マップ |
+
+Philly の地図の窓(`MapForm.dfm`)は main 窓に入れた。
+地図を別の窓に出すクラシック(2窓)と、ログの左に出すクラシック(1窓)もあったが、画面の整理の為にやめた(2026-12-05)。
 
 Philly で別窓だった priv(`PrivForm.dfm`)、看板エディタ(`MEditForm.dfm`)、リスト、設定は、main 窓の中に置く。
 priv は main 窓の右、看板エディタ・リスト・設定はログ欄の上に重ねる。
 別窓にする案もあったが、実際に使って main 窓の中で足りると判断した(2026-11-07)。
-
-`Philly.ini` の `MapOverlapMain` などで指定する「メイン窓より常に上」は、Tauri の窓の親子関係で実現する。
 
 ### 6.2 吸い付きと位置記憶
 

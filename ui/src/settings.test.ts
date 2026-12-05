@@ -27,10 +27,10 @@ test("設定の画面で変えた項目だけを、今の設定に重ねる (#13
   const edited = { ...base, autoConnect: false, shortcuts: ["a", "", "", "", ""] };
   const keys = changedKeys(base, edited);
   assert.deepEqual(keys.sort(), ["autoConnect", "shortcuts"]);
-  // 画面を開いている間に、表示メニューで窓の形を変えた
-  const current = { ...base, modern: false };
+  // 画面を開いている間に、表示メニューで木と草の揺らぎを切り替えた
+  const current = { ...base, mapVariety: !base.mapVariety };
   const next = mergeChanged(current, edited, keys);
-  assert.equal(next.modern, false);
+  assert.equal(next.mapVariety, !base.mapVariety);
   assert.equal(next.autoConnect, false);
   assert.deepEqual(next.shortcuts, ["a", "", "", "", ""]);
   assert.deepEqual(changedKeys(base, base), []);

@@ -9,11 +9,9 @@ import "../../ui/src/style.css";
 
 const SERVER = "http://127.0.0.1:5180";
 const text = (path: string) => fetch(SERVER + path).then((r) => r.text());
-// ?modern でモダンの画面に、?smooth でスムーズ移動に、?plain で木と草の揺らぎ無しに、?hudall で左上のステータスを全部出す
+// ?smooth でスムーズ移動に、?plain で木と草の揺らぎ無しに、?hudall で左上のステータスを全部出す
 const settings = {
   ...DEFAULT_SETTINGS,
-  singleWindow: true,
-  modern: location.search.includes("modern"),
   smoothMove: location.search.includes("smooth"),
   mapVariety: !location.search.includes("plain"),
   hudStats: location.search.includes("hudall") ? HUD_STATS.map(([k]) => k) : DEFAULT_SETTINGS.hudStats,

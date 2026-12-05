@@ -39,9 +39,6 @@ export type Settings = {
   smoothMove: boolean;
   /** スムーズ移動の歩き出しの重さ(-2 軽い 〜 0 標準 〜 2 重い。walker.ts の WEIGHTS) */
   smoothWeight: number;
-  singleWindow: boolean;
-  /** main 窓いっぱいにマップを出し、ログと入力欄を重ねる(モダン)。singleWindow より優先する */
-  modern: boolean;
   /** マップの木と草に、場所で決まる揺らぎを付ける(drawMap.ts の origin) */
   mapVariety: boolean;
   /** マップのキャラの上に、発言の吹き出しと HP・MP の増減を出す(表示のメニュー) */

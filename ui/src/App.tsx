@@ -11,7 +11,7 @@ import { selectedLines } from "./logCopy.ts";
 import { MASTER_EXP, MASTER_MENU, runMasterItem } from "./masterMagic.ts";
 import { caretLine } from "./chat.ts";
 import { SENT_EVENT, type Sent } from "./keyInput";
-import { isNorthFix, isTextTarget, KEY_EVENT, MOUSE_EVENT, RELEASE_ALL, type ForwardedMouse, keyContext, runKeyAction, sendLine, sendLines, type ForwardedKey } from "./keyInput";
+import { isNorthFix, isTextTarget, MOUSE_EVENT, type ForwardedMouse, keyContext, runKeyAction, sendLine, sendLines, type ForwardedKey } from "./keyInput";
 import { escapeTarget, keyAction, listKeyAction, menuAction, moveCommand, moveInput, stepCommands, type AskOptions, type Mods, type MoveKey } from "./keys.ts";
 import { MAX_UNCONFIRMED, WALK_DIAGONAL_LINE_MS, WALK_DIAGONAL_MS, walkable, Walker } from "./walker.ts";
 import { BAG_ICON, BagPanel, ItemIcon, STATUS_ICON } from "./BagPanel.tsx";
@@ -23,7 +23,7 @@ import { MAP_POP_EVENT, newPopState, popsFromLine, stripTags } from "./mapPop.ts
 import { BoardEditor } from "./BoardEditor";
 import { DEFAULT_SETTINGS, EXPERIMENT_EVENT, shortcutText, type Settings } from "./settings.ts";
 import { DownloadPanel } from "./DownloadPanel";
-import { MapView, type MapPlace } from "./map";
+import { MapView } from "./map";
 import { SettingsPanel } from "./SettingsPanel";
 import { capConvs, ulistRequest, partnersKey, privLines, privPartners, upsertConv, usersFromEvent, type User } from "./priv.ts";
 import { PrivLauncher, PrivWindow, type PrivConv } from "./PrivPanel";
@@ -31,7 +31,7 @@ import { ListOverlay } from "./ListOverlay";
 import { checkAll, listNo, listOk, moreNo, moveListCursor, receiveList, type ListFlow, type ListState } from "./list.ts";
 import { trace } from "./trace.ts";
 import { PREDICT_TICK_MS, Predictor } from "./predict.ts";
-import { CHAR_ACTION_EVENT, EAGLE_EYE_EVENT, MAP_HIDDEN_EVENT, MAP_LIST_EVENT, MAP_STATE_EVENT, PARTY_FOLLOW_EVENT, type CharAction, PARTY_OPEN_EVENT, TRANSFER_NO, TRANSFER_YES, type FloorItem, type TalkWord, type Quest, type TradeSide, type ItemInfo, type MapListAction, type PartyMember, type MapState, type Skill, type Spell, type UiEvent } from "./protocol";
+import { CHAR_ACTION_EVENT, EAGLE_EYE_EVENT, MAP_STATE_EVENT, PARTY_FOLLOW_EVENT, type CharAction, PARTY_OPEN_EVENT, TRANSFER_NO, TRANSFER_YES, type FloorItem, type TalkWord, type Quest, type TradeSide, type ItemInfo, type PartyMember, type MapState, type Skill, type Spell, type UiEvent } from "./protocol";
 import { Window } from "@tauri-apps/api/window";
 import { LogFind } from "./LogFind";
 import { pushLine, pushLines, scopeLogCss, type LogLine } from "./logLines.ts";
@@ -55,7 +55,6 @@ import { INPUT_MENU, INPUT_MENU_EVENT, InputEditor } from "./InputEditor";
 import { CharacterList } from "./CharacterList";
 import { SignCard } from "./SignCard";
 import { LOG_HEIGHT_KEY, LOG_HEIGHTS, LOG_WIDTH_KEY, LOG_MAX_KEY, useStored, LogHeight, LogWidthHandle, LOG_FILTER_KEY, LOG_FILTERS, LogFilter } from "./LogControls";
-import { MapPane } from "./MapPane";
 
 // src-tauri/src/characters.rs の Store
 type Character = { label: string; host: string; port: number };
@@ -265,8 +264,6 @@ export function App() {
       setSettings((s) => ({
         ...s,
         smoothMove: e.payload.smoothMove,
-        singleWindow: e.payload.singleWindow,
-        modern: e.payload.modern,
         mapVariety: e.payload.mapVariety,
         mapEffects: e.payload.mapEffects,
       })),
@@ -627,44 +624,12 @@ export function App() {
     if (predicting(session)) predictor.current.sent(text);
     sendLine(session, text);
   };
-  // マップを main 窓に出す(クラシック(1窓)の settings.singleWindow と、モダンの settings.modern)。mapPane は main 窓の中の地図を出しているか
+  // mapPane は地図を出しているか (Shift+F5 で出し入れする)
   const [mapPane, setMapPane] = useState(true);
   const mapPaneRef = useRef(mapPane);
   mapPaneRef.current = mapPane;
-  const mapPlace = (): MapPlace => (inMain(settingsRef.current) ? "main" : "map");
-  const mapInMain = inMain(settings);
-  // 同じ窓に出す間は map 窓を隠し、やめたら出し直す。切り替えた時だけ動かす(起動した時は map 窓の表示を変えない)
-  const singleBefore = useRef(false);
-  useEffect(() => {
-    if (singleBefore.current === mapInMain) return;
-    singleBefore.current = mapInMain;
-    Window.getByLabel("map")
-      .then(async (w) => {
-        if (!w) return;
-        if (mapInMain) {
-          mapShown.current = false;
-          await w.hide();
-        } else if (!(await w.isVisible())) {
-          await w.show();
-          mapShown.current = true;
-        }
-        sendMapState(activeRef.current);
-      })
-      .catch(console.error);
-  }, [mapInMain]);
   const mapStateQueued = useRef(false);
   const mapStateSession = useRef<number | null>(null);
-  const mapShown = useRef(true);
-  useEffect(() => {
-    Window.getByLabel("map")
-      .then((w) => w?.isVisible())
-      .then((v) => (mapShown.current = v ?? false))
-      .catch(console.error);
-    const hidden = listen(MAP_HIDDEN_EVENT, () => (mapShown.current = false));
-    return () => {
-      hidden.then((f) => f());
-    };
-  }, []);
   const sendMapState = (session: number | null) => {
     mapStateSession.current = session;
     if (mapStateQueued.current) return;
@@ -673,17 +638,15 @@ export function App() {
       mapStatePort.current = new MessageChannel();
       mapStatePort.current.port1.onmessage = () => {
         mapStateQueued.current = false;
-        // 隠した map 窓には送らない。表示した時に送り直す(#75)
-        const to = mapPlace();
-        if (to === "map" ? !mapShown.current : !mapPaneRef.current) return;
+        // 地図を隠している間は送らない。出した時に地図が phi-map-ready で求める(#75)
+        if (!mapPaneRef.current) return;
         const s = mapStateSession.current;
         const state = s === null ? undefined : mapStates.current.get(s);
         const predict = predictor.current.offset;
         const w = predictor.current.walk;
         const walk = w && { ...w, at: performance.timeOrigin + w.at };
         trace("main emit");
-        // 宛先は to で見分ける(map.tsx)。main 窓の中の地図にも届くよう、全部の窓へ送る
-        emit(MAP_STATE_EVENT, { ...(state ?? { session: -1, mapset: "" }), predict, walk, to }).catch((e) => console.error(e));
+        emit(MAP_STATE_EVENT, { ...(state ?? { session: -1, mapset: "" }), predict, walk }).catch((e) => console.error(e));
       };
     }
     mapStatePort.current.port2.postMessage(null);
@@ -731,9 +694,6 @@ export function App() {
       "map-solid": viewMode && !viewMode.turn,
       "map-effects": settings.mapEffects,
       "map-variety": settings.mapVariety,
-      "layout-classic2": !mapInMain,
-      "layout-classic1": settings.singleWindow && !settings.modern,
-      "layout-modern": settings.modern,
     })[id] ?? false;
   const syncViewChecks = (force = false) => {
     const s = activeRef.current === null ? undefined : mapStates.current.get(activeRef.current);
@@ -770,8 +730,7 @@ export function App() {
     };
   }, []);
 
-  // 入力欄の外で押したキーは Philly の操作にする(MainForm.cpp の ApplicationEventsMessage)。
-  // map 窓で押したキーも KEY_EVENT で届き、ここでまとめて処理する
+  // 入力欄の外で押したキーは Philly の操作にする(MainForm.cpp の ApplicationEventsMessage)
   const tabsRef = useRef<Tab[]>([]);
   tabsRef.current = tabs;
   /** セッションのタブ。描き直しを待たない今の物 */
@@ -804,24 +763,10 @@ export function App() {
       castSpellSlot: (n: number) => castSpellSlot(session, n),
       fireSkillSlot: (n: number) => fireSkillSlot(session, n),
     });
-    // マップ窓の表示・非表示(Philly の Shift+F5 DispMap)
+    // 地図の表示・非表示(Philly の Shift+F5 DispMap)。出すと地図が phi-map-ready を送り、状態を受け取る
     const toggleMap = () => {
-      // 同じ窓に出している時は、ログの左の地図を出し入れする。出すと地図が phi-map-ready を送り、状態を受け取る
-      if (mapPlace() === "main") {
-        mapPaneRef.current = !mapPaneRef.current;
-        return setMapPane(mapPaneRef.current);
-      }
-      return Window.getByLabel("map").then(async (w) => {
-        if (!w) return;
-        if (await w.isVisible()) {
-          mapShown.current = false;
-          await w.hide();
-        } else {
-          await w.show();
-          mapShown.current = true;
-          sendMapState(activeRef.current);
-        }
-      });
+      mapPaneRef.current = !mapPaneRef.current;
+      setMapPane(mapPaneRef.current);
     };
     /** 操作にしたら true */
     const onKey = (e: ForwardedKey): boolean => {
@@ -869,11 +814,7 @@ export function App() {
       const move = moveInput(e, ctx);
       // 自分で歩いたら、ついて行くのをやめる
       if (move && e.type === "keydown" && follower.has(session)) stopFollow(session);
-      // 離したキーは、歩き方を切り替えた後でも残らないように必ず消す。map 窓のフォーカスが外れた時は全部消す
-      if (e.type === "keyup" && e.code === RELEASE_ALL) {
-        walker.current.clear();
-        return true;
-      }
+      // 離したキーは、歩き方を切り替えた後でも残らないように必ず消す
       if (e.type === "keyup") walker.current.keyUp(e.code);
       if (move && ctx.northFix && walkable(move.key) && walking(session)) {
         trace(`main ${e.type} ${e.code}${e.repeat ? " repeat" : ""} walk`);
@@ -945,10 +886,6 @@ export function App() {
       });
     };
     document.addEventListener("click", onClick);
-    const forwarded = listen<ForwardedKey>(KEY_EVENT, (e) => {
-      auto.touch();
-      onKey(e.payload);
-    });
     // リスト表示中に何かを送ったら、続きのページの番号(ずれ+9)でない限りリストを閉じる(Philly の SendTextListCancel)。
     // v5y は「番号ではありません」でリストを取り消しても、リストの終わりを送ってこない
     const onSent = ({ session, text }: Sent) => {
@@ -1028,7 +965,7 @@ export function App() {
       const label = tabOf(session)?.label ?? "";
       if (id === "open-char-dir") return void invoke("open_character_dir", { label }).catch((e) => fail(String(e)));
       if (id === "ss-map" || id === "ss-eagleeye")
-        return void emit("phi-ss", { kind: id.slice(3), label, to: mapPlace() }).catch(console.error);
+        return void emit("phi-ss", { kind: id.slice(3), label }).catch(console.error);
       if (id === "talk-add") {
         const t = tabOf(session);
         return void ask({ title: "発言の前に付ける言葉", label: "発言の前に付ける言葉を入力してください(空欄なら付けない)", initial: t?.talkAdd ?? "" }).then((v) => {
@@ -1090,16 +1027,6 @@ export function App() {
         for (const text of stepCommands(m.keys, "none", northFix, diagLine.current.has(session))) sendMove(session, text);
       }
     });
-    // map 窓のリストのクリック(#9)
-    const mapList = listen<MapListAction>(MAP_LIST_EVENT, (e) => {
-      const session = activeRef.current;
-      const list = tabOf(session)?.list;
-      if (session === null || !list) return;
-      const a = e.payload;
-      if (a.type === "toggle")
-        updateList(session, (l) => ({ ...l, checked: l.checked.map((c, i) => (i === a.index ? !c : c)) }));
-      else closeListAndSend(session, listOk(a.type === "pick" ? { ...list, checked: [], cursor: a.index } : list));
-    });
     // 地図の上の仲間を選んだ時(map.tsx)
     const partyOpen = listen(PARTY_OPEN_EVENT, () => {
       const session = activeRef.current;
@@ -1141,9 +1068,7 @@ export function App() {
       document.removeEventListener("click", onClick);
       window.removeEventListener(SENT_EVENT, onSentDom);
       sentFromMap.then((f) => f());
-      forwarded.then((f) => f());
       mouse.then((f) => f());
-      mapList.then((f) => f());
       menu.then((f) => f());
     };
   }, []);
@@ -1494,7 +1419,7 @@ export function App() {
             // 唱えた呪文を覚える為、表でないタブの行も通す
             const pops = popsFromLine(ev.raw, popState);
             if (pops.length && session === activeRef.current && settingsRef.current.mapEffects)
-              emit(MAP_POP_EVENT, { pops, to: mapPlace() }).catch(console.error);
+              emit(MAP_POP_EVENT, { pops }).catch(console.error);
           }
           if (session === activeRef.current && /DM<\/font> &gt; (進めません\.|Can not go\.)/.test(ev.html))
             predictor.current.onCannotGo();
@@ -1660,7 +1585,7 @@ export function App() {
         case "effect":
           // #v6 E。演出を当たった個体の位置に出す。名前で探すと、同じ名前の敵が並んだ時に別の個体に出た
           if (session === activeRef.current && settingsRef.current.mapEffects)
-            emit(MAP_POP_EVENT, { pops: [], fx: [{ kind: ev.kind, from: ev.from, at: ev.at, element: ev.element, category: ev.category, wait: ev.wait }], to: mapPlace() }).catch(console.error);
+            emit(MAP_POP_EVENT, { pops: [], fx: [{ kind: ev.kind, from: ev.from, at: ev.at, element: ev.element, category: ev.category, wait: ev.wait }] }).catch(console.error);
           break;
         case "moveDiag":
           diagLine.current.add(session);
@@ -1836,8 +1761,8 @@ export function App() {
 
   return (
     <div
-      // モダンの暗い見た目は、地図を出しているタブだけ。キャラを選ぶ画面は今まで通りの明るい見た目にする
-      className={["main", settings.logFontSize && "log-sized", settings.modern && tab && "modern"].filter(Boolean).join(" ")}
+      // 暗い見た目は、地図を出しているタブだけ。キャラを選ぶ画面は明るい見た目にする
+      className={["main", settings.logFontSize && "log-sized", tab && "modern"].filter(Boolean).join(" ")}
       // ログ欄のフォントと大きさ(設定)。空と 0 はスキンと既定に任せる
       style={
         {
@@ -1883,21 +1808,16 @@ export function App() {
       <TabBar tabs={tabs} active={active} onSelect={setActive} onClose={askClose} onSettings={() => setSettingsOpen(true)} />
       {tab ? (
         <div
-          className={settings.modern ? "main-body modern" : settings.singleWindow ? "main-body single" : "main-body"}
+          className="main-body modern"
           // ログの高さと幅は main-body に置き、魔法の列もログの幅を見て避ける (#169)
-          style={
-            settings.modern
-              ? ({ "--log-h": `${logHeight}vh`, "--log-w": logWidth ? `${logWidth}px` : undefined } as React.CSSProperties)
-              : undefined
-          }
+          style={{ "--log-h": `${logHeight}vh`, "--log-w": logWidth ? `${logWidth}px` : undefined } as React.CSSProperties}
         >
-        {settings.singleWindow && !settings.modern && mapPane && <MapPane />}
-        {settings.modern && mapPane && (
+        {mapPane && (
           <div className="modern-map">
-            <MapView embedded modern />
+            <MapView />
           </div>
         )}
-        {settings.modern && boards}
+        {boards}
         {tab.trade && (
           <TradePanel
             name={tab.trade.name}
@@ -1935,7 +1855,7 @@ export function App() {
           />
         )}
         {tab.sign && <SignCard lines={tab.sign} author={tab.signAuthor ?? null} onClose={() => closeSign(tab.session)} />}
-        {settings.modern && !tab.bagOpen && (
+        {!tab.bagOpen && (
           <SpellBar
             spells={tab.spells ?? []}
             waiting={!!tab.spellWaiting}
@@ -1963,8 +1883,8 @@ export function App() {
             <ItemIcon index={BAG_ICON} size={32} />
           </button>
         )}
-        {/* モダンは地図の下のステータスの欄を出さないので、その「Status」と同じく check と look を送るボタンを置く */}
-        {settings.modern && !tab.bagOpen && (
+        {/* Philly の地図の下のステータスの欄の「Status」と同じく、check と look を送る */}
+        {!tab.bagOpen && (
           <button
             type="button"
             className={tab.items ? "bag-button status-button-modern" : "bag-button"}
@@ -1975,12 +1895,12 @@ export function App() {
           </button>
         )}
         {/* 右上の、仲間の一覧と依頼 (#193) を縦に並べる。左上は HUD で混み合う為 */}
-        {((!!tab.party?.length && !tab.partyOpen) || (settings.modern && !!tab.quests?.length)) && !tab.bagOpen && (
+        {((!!tab.party?.length && !tab.partyOpen) || !!tab.quests?.length) && !tab.bagOpen && (
           <div className={tab.privOpen ? "right-stack beside-priv" : "right-stack"}>
             {!!tab.party?.length && !tab.partyOpen && (
               <PartyHud members={tab.party} besidePriv={false} onOpen={() => update(tab.session, (t) => ({ ...t, partyOpen: true, bagOpen: false }))} />
             )}
-            {settings.modern && tab.quests && <QuestHud quests={tab.quests} recent={tab.questRecent} />}
+            {tab.quests && <QuestHud quests={tab.quests} recent={tab.questRecent} />}
           </div>
         )}
         {tab.partyOpen && !tab.bagOpen && (
@@ -2027,14 +1947,10 @@ export function App() {
             onClose={() => update(tab.session, (t) => ({ ...t, bagOpen: false }))}
           />
         )}
-        <div className={logMax && settings.modern ? "log-area log-max" : "log-area"}>
-          {settings.modern && (
-            <>
-              <LogHeight value={logHeight} onChange={setLogHeight} max={!!logMax} onMax={() => setLogMax(logMax ? 0 : 1)} />
-              <LogFilter value={logFilter} onChange={setLogFilter} />
-            </>
-          )}
-          {settings.modern && !logMax && <LogWidthHandle onChange={setLogWidth} />}
+        <div className={logMax ? "log-area log-max" : "log-area"}>
+          <LogHeight value={logHeight} onChange={setLogHeight} max={!!logMax} onMax={() => setLogMax(logMax ? 0 : 1)} />
+          <LogFilter value={logFilter} onChange={setLogFilter} />
+          {!logMax && <LogWidthHandle onChange={setLogWidth} />}
           <div
             className="log-menu-area"
             onContextMenu={(e) => {
@@ -2054,8 +1970,8 @@ export function App() {
                 <LogView
                   lines={t.partyMode ? t.partyLines : t.lines}
                   follow={logFollow && !findOpen}
-                  light={settings.modern}
-                  only={settings.modern ? LOG_FILTERS[logFilter]?.[1] : undefined}
+                  light
+                  only={LOG_FILTERS[logFilter]?.[1]}
                 />
               </div>
             ))}
@@ -2092,7 +2008,6 @@ export function App() {
               onClose={() => setLogMenu(null)}
             />
           )}
-          {!settings.modern && boards}
           {tab.list && (
             <ListOverlay
               list={tab.list}
@@ -2199,6 +2114,3 @@ function pick(e: globalThis.KeyboardEvent) {
   return { code, shiftKey, ctrlKey, altKey, metaKey, repeat };
 }
 
-
-/** マップを main 窓に出すか(クラシック(1窓)とモダン) */
-const inMain = (s: Settings) => s.singleWindow || s.modern;

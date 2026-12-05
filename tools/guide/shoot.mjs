@@ -1,5 +1,4 @@
 // 利用者ガイドの画像を撮る。使い方は tools/guide/README.md
-// ガイドは v6 のサーバでモダンの画面を使う前提なので、モダンで撮る。窓の形の説明に使う classic.png だけをクラシック(1窓)で撮る
 import { chromium } from "playwright-core";
 import { mkdirSync } from "node:fs";
 
@@ -12,7 +11,7 @@ const browser = await chromium.launch({ executablePath: chrome });
 // vite のページ。別のポートで立てた時は GUIDE_URL で変える
 const base = process.env.GUIDE_URL ?? "http://localhost:5179";
 
-/** 新しいページで WPHI を開く。query は shot.tsx の切り替え(?modern など) */
+/** 新しいページで WPHI を開く。query は shot.tsx の切り替え(?smooth など) */
 async function open(query) {
   // UA に Windows を入れると、画像を http://phi-asset.localhost から読む(ui/src/asset.ts)。そこを guide_server へ回す
   const page = await browser.newPage({
@@ -28,7 +27,7 @@ async function open(query) {
 }
 const shotOf = (page) => (name, opts = {}) => page.screenshot({ path: `${out}/${name}.png`, ...opts });
 
-const page = await open("?modern");
+const page = await open("");
 const shot = shotOf(page);
 const button = (name) => page.getByRole("button", { name, exact: true });
 await button("接続").first().waitFor();
@@ -223,13 +222,5 @@ await button("設定").click();
 await page.waitForTimeout(300);
 await shot("settings");
 await page.locator("fieldset.settings-group", { hasText: "戦闘" }).screenshot({ path: `${out}/settings-combat.png` });
-
-// クラシック(1窓)。窓の形の説明に使う
-const classic = await open("");
-await classic.getByRole("button", { name: "接続", exact: true }).first().click();
-await classic.waitForFunction(() => window.guideReady === true, null, { timeout: 30000 });
-await classic.locator(".priv-window-head button[title^='閉じる']").click();
-await classic.waitForTimeout(500);
-await shotOf(classic)("classic");
 
 await browser.close();

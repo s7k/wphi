@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addWalk, arrangeRow, cellHash, charCells, isBig, drawRange, grassJitter, itemDrawRect, selfPos, SLIDE_DELAY_MS, SLIDE_MIN_MS, slideStep, timedWalk, treeJitter, viewArea, viewFor, walkAt, walkDelay } from "./mapRender.ts";
+import { addWalk, arrangeRow, cellHash, charCells, isBig, drawRange, grassJitter, itemDrawRect, selfPos, SLIDE_DELAY_MS, SLIDE_MIN_MS, slideStep, timedWalk, treeJitter, viewArea, viewCover, walkAt, walkDelay } from "./mapRender.ts";
 
 test("アイテムは Philly と同じく床の上端の8px上に描く(#41)", () => {
   const r = itemDrawRect(1, " ".charCodeAt(0), 32, 64);
@@ -40,12 +40,12 @@ test("自キャラのマスは、北固定は中央、回転は後ろに 1/3", (
   assert.deepEqual(selfPos(21, 21, true), { x: 10, y: 13 });
 });
 
-test("v6 で要求するマス数は、欄に入る数を奇数に切り下げる", () => {
-  assert.equal(viewFor(320, 32), 9);
-  assert.equal(viewFor(351, 32), 9);
-  assert.equal(viewFor(352, 32), 11);
-  assert.equal(viewFor(0, 32), 3);
-  assert.equal(viewFor(10000, 32), 99);
+test("v6 で要求するマス数は、欄を覆う数を奇数に切り上げる", () => {
+  assert.equal(viewCover(288, 32), 9);
+  assert.equal(viewCover(289, 32), 11);
+  assert.equal(viewCover(320, 32), 11);
+  assert.equal(viewCover(0, 32), 3);
+  assert.equal(viewCover(10000, 32), 99);
 });
 
 test("v6 は届いた地図の外周1マスを窓の外に置き、7x7 は全部見せる", () => {

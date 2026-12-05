@@ -6,16 +6,12 @@ import type { AskOptions, KeyAction, KeyContext, MoveKey } from "./keys.ts";
 import type { MapEvent, MapState } from "./protocol";
 
 
-/** map 窓から main 窓へ転送するキー入力(main 窓が移動とキー操作をまとめて処理する) */
-export const KEY_EVENT = "phi-key";
+/** App.tsx がまとめて処理するキー入力 */
 export type ForwardedKey = Pick<KeyboardEvent, "code" | "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "repeat"> & {
   type: "keydown" | "keyup";
 };
 
-/** ForwardedKey の code。map 窓のフォーカスが外れた時に送り、押しているキーを全部離したとみなす */
-export const RELEASE_ALL = "*release-all";
-
-/** map 窓から main 窓へ転送するマウス操作 */
+/** 地図 (map.tsx) から App.tsx へ送るマウス操作 */
 export const MOUSE_EVENT = "phi-mouse";
 /** follow は追尾移動(地図の中クリックで入り切り)の1歩。main 窓が歩く速さに合わせて間引く */
 /** hit の target は右クリックしたキャラ。そのキャラを対象にして殴る (#183) */

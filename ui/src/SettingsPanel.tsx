@@ -95,7 +95,7 @@ export function SettingsPanel(props: { settings: Settings; onSaved: (s: Settings
         <fieldset className="settings-group">
           <legend>画面</legend>
           <div className="settings-hud">
-            <span>モダンの画面の左上に出すステータス</span>
+            <span>画面の左上に出すステータス</span>
             {HUD_STATS.map(([key, label]) => (
               <label key={key}>
                 <input
@@ -133,7 +133,7 @@ export function SettingsPanel(props: { settings: Settings; onSaved: (s: Settings
           </label>
           {/* 画面の形などは表示メニューにだけあり、ここを探して見つからなかった (#137) */}
           <p className="settings-note">
-            画面の形(モダン・クラシック)、吹き出しの演出、木と草の揺らぎは、メニューの「表示」で切り替えます。
+            吹き出しの演出、木と草の揺らぎは、メニューの「表示」で切り替えます。
           </p>
           <label>
             <input type="checkbox" checked={s.taskBarFlash} onChange={(e) => set("taskBarFlash", e.target.checked)} />
