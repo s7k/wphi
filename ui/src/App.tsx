@@ -29,6 +29,7 @@ import { capConvs, ulistRequest, partnersKey, privLines, privPartners, upsertCon
 import { PrivPane, type PrivConv } from "./PrivPanel";
 import { SidePanel, SideRail, StatusView, type SideTab } from "./SidePanel";
 import { CommandPalette } from "./CommandPalette";
+import { on, post } from "./bus.ts";
 import { ListOverlay } from "./ListOverlay";
 import { checkAll, listNo, listOk, moreNo, moveListCursor, receiveList, type ListFlow, type ListState } from "./list.ts";
 import { trace } from "./trace.ts";
@@ -651,7 +652,7 @@ export function App() {
         const w = predictor.current.walk;
         const walk = w && { ...w, at: performance.timeOrigin + w.at };
         trace("main emit");
-        emit(MAP_STATE_EVENT, { ...(state ?? { session: -1, mapset: "" }), predict, walk }).catch((e) => console.error(e));
+        post(MAP_STATE_EVENT, { ...(state ?? { session: -1, mapset: "" }), predict, walk });
       };
     }
     mapStatePort.current.port2.postMessage(null);
@@ -727,10 +728,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    const unlisten = listen("phi-map-ready", () => sendMapState(activeRef.current));
-    return () => {
-      unlisten.then((f) => f());
-    };
+    return on("phi-map-ready", () => sendMapState(activeRef.current));
   }, []);
 
   // 入力欄の外で押したキーは Philly の操作にする(MainForm.cpp の ApplicationEventsMessage)
@@ -1006,9 +1004,8 @@ export function App() {
     });
     // マップのマウス操作(Philly の MapForm.cpp の FormMouseDown)
     let lastFollow = 0;
-    const mouse = listen<ForwardedMouse>(MOUSE_EVENT, (e) => {
+    const mouse = on<ForwardedMouse>(MOUSE_EVENT, (m) => {
       auto.touch();
-      const m = e.payload;
       const session = activeRef.current;
       if (session === null) return;
       if (m.type === "hit") {
@@ -1038,22 +1035,22 @@ export function App() {
       }
     });
     // 地図の上の仲間を選んだ時(map.tsx)
-    const partyOpen = listen(PARTY_OPEN_EVENT, () => {
+    const partyOpen = on(PARTY_OPEN_EVENT, () => {
       const session = activeRef.current;
       if (session !== null) openSide(session, "party");
     });
-    const partyFollow = listen<string>(PARTY_FOLLOW_EVENT, (e) => {
+    const partyFollow = on<string>(PARTY_FOLLOW_EVENT, (name) => {
       const session = activeRef.current;
-      if (session !== null) startFollow(session, e.payload);
+      if (session !== null) startFollow(session, name);
     });
     // 地図のキャラのメニューの、ささやく・お金を渡す (#192)
-    const charAction = listen<CharAction>(CHAR_ACTION_EVENT, (e) => {
+    const charAction = on<CharAction>(CHAR_ACTION_EVENT, (a) => {
       const session = activeRef.current;
       if (session === null) return;
-      const { action, name, turn } = e.payload;
+      const { action, name, turn } = a;
       if (action === "trade") {
         // 取引の申し込み (#192)。番号は #v6 O の個体の番号
-        if (e.payload.id !== undefined) sendLine(session, `#ex-trade C${e.payload.id.toString(16).padStart(4, "0")}`);
+        if (a.id !== undefined) sendLine(session, `#ex-trade C${a.id.toString(16).padStart(4, "0")}`);
         append(session, systemOk(`${name} に取引を申し込みました。`));
       } else if (action === "talk") {
         // NPC の方を向いてから、言える言葉を求める (#188)
@@ -1071,15 +1068,15 @@ export function App() {
         });
     });
     return () => {
-      partyOpen.then((f) => f());
-      partyFollow.then((f) => f());
-      charAction.then((f) => f());
+      partyOpen();
+      partyFollow();
+      charAction();
       document.removeEventListener("keydown", onDom);
       document.removeEventListener("keyup", onDom);
       document.removeEventListener("click", onClick);
       window.removeEventListener(SENT_EVENT, onSentDom);
       sentFromMap.then((f) => f());
-      mouse.then((f) => f());
+      mouse();
       menu.then((f) => f());
     };
   }, []);
@@ -1429,7 +1426,7 @@ export function App() {
             // 唱えた呪文を覚える為、表でないタブの行も通す
             const pops = popsFromLine(ev.raw, popState);
             if (pops.length && session === activeRef.current && settingsRef.current.mapEffects)
-              emit(MAP_POP_EVENT, { pops }).catch(console.error);
+              post(MAP_POP_EVENT, { pops });
           }
           if (session === activeRef.current && /DM<\/font> &gt; (進めません\.|Can not go\.)/.test(ev.html))
             predictor.current.onCannotGo();
@@ -1595,7 +1592,7 @@ export function App() {
         case "effect":
           // #v6 E。演出を当たった個体の位置に出す。名前で探すと、同じ名前の敵が並んだ時に別の個体に出た
           if (session === activeRef.current && settingsRef.current.mapEffects)
-            emit(MAP_POP_EVENT, { pops: [], fx: [{ kind: ev.kind, from: ev.from, at: ev.at, element: ev.element, category: ev.category, wait: ev.wait }] }).catch(console.error);
+            post(MAP_POP_EVENT, { pops: [], fx: [{ kind: ev.kind, from: ev.from, at: ev.at, element: ev.element, category: ev.category, wait: ev.wait }] });
           break;
         case "moveDiag":
           diagLine.current.add(session);

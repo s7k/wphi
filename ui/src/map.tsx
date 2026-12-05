@@ -1,7 +1,8 @@
 // 地図(Philly の MapForm)。main 窓いっぱいにアクティブなタブの地図を描き、左上に HUD を重ねる。
 // 状態は App.tsx から MAP_STATE_EVENT で届く。
 import { invoke } from "@tauri-apps/api/core";
-import { emitTo, listen } from "@tauri-apps/api/event";
+import { listen } from "@tauri-apps/api/event";
+import { on, post } from "./bus.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { assetUrl } from "./asset";
 import { drawMap, type ImageRefs } from "./drawMap";
@@ -91,8 +92,7 @@ export function MapView() {
   const prevStatus = useRef<{ session?: number; now?: StatusEvent; old?: StatusEvent }>({});
 
   useEffect(() => {
-    const unlisten = listen<MapState>(MAP_STATE_EVENT, (e) => {
-      const s = e.payload;
+    const unlisten = on<MapState>(MAP_STATE_EVENT, (s) => {
       trace("map recv");
       const p = prevStatus.current;
       // イベントのたびに別のオブジェクトで届くので、中身で比べる。#status が届くたびに1つ前の値になる。
@@ -104,12 +104,12 @@ export function MapView() {
       setRecolors(s.recolors);
       setState(s);
     });
-    // 開いた直後の状態を main 窓に求める
-    unlisten.then(() => emitTo("main", "phi-map-ready"));
+    // 開いた直後の状態を App に求める
+    post("phi-map-ready");
     // 窓を隠している間は描き直さない (#123)
     const timer = setInterval(() => document.hidden || setFrame((f) => f ^ 1), ANIMATION_MS);
     return () => {
-      unlisten.then((f) => f());
+      unlisten();
       clearInterval(timer);
     };
   }, []);
@@ -147,11 +147,11 @@ export function MapView() {
   const lastFx = useRef<{ at: { x: number; y: number }; name: string; t: number } | null>(null);
   useEffect(() => {
     let id = 0;
-    const unlisten = listen<{ pops: Pop[]; fx?: Fx[] }>(MAP_POP_EVENT, (e) => {
+    const unlisten = on<{ pops: Pop[]; fx?: Fx[] }>(MAP_POP_EVENT, (payload) => {
       const { chars, me, view } = popCharsRef.current;
       const now = performance.now();
       const local = (p: { x: number; y: number }) => ({ x: p.x - view.x, y: p.y - view.y });
-      const fx = (e.payload.fx ?? []).map((f) => ({ ...f, from: f.from && local(f.from), at: local(f.at), id: ++id }));
+      const fx = (payload.fx ?? []).map((f) => ({ ...f, from: f.from && local(f.from), at: local(f.at), id: ++id }));
       for (const f of fx) {
         fxServer.current = true;
         const c = chars.find((c) => c.x === f.at.x && c.y === f.at.y);
@@ -161,7 +161,7 @@ export function MapView() {
       }
       if (fx.length) setFxs((fs) => [...fs, ...fx]);
       const hit = lastFx.current && now - lastFx.current.t < FX_PIN_MS ? lastFx.current : null;
-      const added = e.payload.pops.flatMap((p) => {
+      const added = payload.pops.flatMap((p) => {
         if (hit && p.kind !== "talk" && p.name === hit.name) return [{ ...p, id: ++id, at: hit.at }];
         if (p.kind !== "dead") return [{ ...p, id: ++id }];
         const c = findChar(chars, p.name, me);
@@ -174,7 +174,7 @@ export function MapView() {
         setTimeout(() => setPops((ps) => ps.filter((q) => q.id !== p.id)), p.kind === "talk" ? TALK_MS : AMOUNT_MS);
     });
     return () => {
-      unlisten.then((f) => f());
+      unlisten();
     };
   }, []);
   const [smooth, setSmooth] = useState(false);
@@ -229,7 +229,7 @@ export function MapView() {
   const mouseDown = useRef(false);
   const [follow, setFollow] = useState(false);
   const pointer = useRef<{ x: number; y: number; shiftOrCtrl: boolean } | null>(null);
-  const sendMouse = (m: ForwardedMouse) => emitTo("main", MOUSE_EVENT, m).catch(console.error);
+  const sendMouse = (m: ForwardedMouse) => post(MOUSE_EVENT, m);
   /** stillOnSelf は、自キャラのマスの上では null を返す(追尾移動で止まる所) */
   const dirAtPoint = (clientX: number, clientY: number, shiftOrCtrl: boolean, stillOnSelf = false) => {
     // canvas の座標に戻す。マップは上の余白(MAP_TOP)の下から描いている。
@@ -812,7 +812,7 @@ export function MapView() {
                 <button
                   type="button"
                   onClick={() => {
-                    emitTo("main", PARTY_OPEN_EVENT).catch(console.error);
+                    post(PARTY_OPEN_EVENT);
                     setCharMenu(null);
                   }}
                 >
@@ -823,7 +823,7 @@ export function MapView() {
                 <button
                   type="button"
                   onClick={() => {
-                    emitTo("main", PARTY_FOLLOW_EVENT, charMenu.name).catch(console.error);
+                    post(PARTY_FOLLOW_EVENT, charMenu.name);
                     setCharMenu(null);
                   }}
                 >
@@ -846,7 +846,7 @@ export function MapView() {
                   type="button"
                   onClick={() => {
                     const a: CharAction = { action, name: charMenu.name, turn: charMenu.turn, id: charMenu.id };
-                    emitTo("main", CHAR_ACTION_EVENT, a).catch(console.error);
+                    post(CHAR_ACTION_EVENT, a);
                     setCharMenu(null);
                   }}
                 >

@@ -160,11 +160,11 @@ export type PartyMember = {
   cond: Omit<CondEvent, "type">;
 };
 
-/** 地図の上の仲間を選んで、main 窓に仲間の一覧を開かせる。map 窓 → main 窓 */
+/** 地図の上の仲間を選んで、仲間の一覧を開かせる。map.tsx → App (bus.ts) */
 export const PARTY_OPEN_EVENT = "phi-party-open";
-/** map 窓で仲間を選び「ついて行く」を押した。payload は仲間の名前 */
+/** 地図で仲間を選び「ついて行く」を押した。payload は仲間の名前 (bus.ts) */
 export const PARTY_FOLLOW_EVENT = "phi-party-follow";
-/** 地図のキャラのメニューの、ささやく・お金を渡す (map.tsx → App。#192)。turn は相手の方を向く turn の向き */
+/** 地図のキャラのメニューの、ささやく・お金を渡す (map.tsx → App、bus.ts。#192)。turn は相手の方を向く turn の向き */
 export const CHAR_ACTION_EVENT = "phi-char-action";
 export type CharAction = { action: "priv" | "pay" | "talk" | "trade"; name: string; turn: string | null; id?: number };
 
@@ -274,7 +274,7 @@ export type MapState = {
 export const TRANSFER_YES = "#wphi-transfer yes";
 export const TRANSFER_NO = "#wphi-transfer no";
 
-/** Tauri のイベント名(App → 地図) */
+/** 地図の状態 (App → map.tsx、bus.ts) */
 export const MAP_STATE_EVENT = "phi-map-state";
 /** Tauri のイベント名(main → eagleeye) */
 export const EAGLE_EYE_EVENT = "phi-eagleeye";
