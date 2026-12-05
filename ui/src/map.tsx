@@ -758,7 +758,7 @@ export function MapView() {
     : [];
 
   return (
-    <div className="map-window modern">
+    <div className="map-window">
       <ModernHud title={title} now={prevStatus.current.now} cond={state?.cond} buffs={state?.buffs} dir={direction} northFix={northFix} show={hud} />
       <div className="map-row">
         <div className="map-area" ref={mapArea}>

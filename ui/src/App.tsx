@@ -1879,8 +1879,7 @@ export function App() {
 
   return (
     <div
-      // 暗い見た目は、地図を出しているタブだけ。キャラを選ぶ画面は明るい見た目にする
-      className={["main", settings.logFontSize && "log-sized", tab && "modern"].filter(Boolean).join(" ")}
+      className={settings.logFontSize ? "main log-sized" : "main"}
       // ログ欄のフォントと大きさ(設定)。空と 0 はスキンと既定に任せる
       style={
         {
@@ -1910,7 +1909,7 @@ export function App() {
       <TabBar tabs={tabs} active={active} onSelect={setActive} onClose={askClose} onSettings={tab ? undefined : () => setSettingsOpen(true)} />
       {tab ? (
         <div
-          className="main-body modern"
+          className="main-body"
           // ログの高さと幅は main-body に置き、魔法の列もログの幅を見て避ける (#169)
           style={{ "--log-h": `${logHeight}vh`, "--log-w": logWidth ? `${logWidth}px` : undefined } as React.CSSProperties}
         >

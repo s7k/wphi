@@ -22,6 +22,36 @@ select,
 textarea {
   font: inherit;
 }
+
+/* ボタンと入力欄の既定。:where で詳細度を 0 にし、部品ごとのクラスの指定を優先する */
+:root {
+  color-scheme: dark;
+}
+
+:where(button, select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"])) {
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+}
+
+:where(button) {
+  padding: 2px 10px;
+  cursor: pointer;
+}
+
+:where(button:hover:not(:disabled)) {
+  background: #26303a;
+}
+
+:where(button:disabled) {
+  opacity: 0.5;
+  cursor: default;
+}
+
+:where(input, textarea):focus-visible {
+  outline: 1px solid rgb(255 255 255 / 55%);
+}
 html,
 body,
 #root {
@@ -30,8 +60,8 @@ body,
 }
 
 body {
-  background: #f0f0f0;
-  color: #000;
+  background: #101410;
+  color: var(--text);
   font: 13px var(--ui-font);
   font-feature-settings: "palt";
 }
@@ -51,19 +81,22 @@ body {
   display: flex;
   gap: 2px;
   padding: 2px 2px 0;
-  border-bottom: 1px solid #a0a0a0;
+  background: #1a1e1a;
+  border-bottom: 1px solid #000;
 }
 
 .tab {
   padding: 2px 10px;
-  border: 1px solid #a0a0a0;
+  border: 1px solid #000;
   border-bottom: none;
-  background: #e0e0e0;
+  background: #2c322c;
+  color: #ddd;
   font: inherit;
 }
 
 .tab.active {
-  background: #fff;
+  background: #4a544a;
+  color: #fff;
 }
 
 /* 切断したタブ (#132) */
@@ -74,7 +107,7 @@ body {
 
 /* 裏にいる間に発言か priv が届いたタブ */
 .tab.unread {
-  background: #ffd0d0;
+  background: #6a3434;
   font-weight: bold;
 }
 
@@ -108,7 +141,6 @@ body {
   position: relative;
   display: flex;
   flex-direction: column;
-  border-top: 1px solid #a0a0a0;
 }
 
 /* 入力欄の上に出す確認(大声の「すべて大声」) */
@@ -118,9 +150,11 @@ body {
   left: 8px;
   z-index: 10;
   padding: 8px 12px;
-  background: #fff;
-  border: 1px solid #808080;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 45%);
 }
 .confirm-dialog p {
   margin: 0 0 8px;
@@ -144,8 +178,9 @@ body {
 }
 
 .status-bar {
-  padding: 1px 4px;
-  border-top: 1px solid #a0a0a0;
+  padding: 1px 6px;
+  color: var(--text-dim);
+  border-top: 1px solid var(--line);
 }
 
 .tab-label,
@@ -194,7 +229,7 @@ body {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: #d4d0c8;
+  background: #101410;
 }
 
 .map-row {
@@ -899,9 +934,11 @@ body {
   width: min(320px, 60%);
   display: flex;
   flex-direction: column;
-  background: #fff;
-  border: 2px outset #fff;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 30%);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 45%);
 }
 
 .list-overlay ul {
@@ -913,7 +950,7 @@ body {
 }
 
 .list-overlay li.cursor {
-  background: #cce0ff;
+  background: rgb(255 255 255 / 16%);
 }
 
 .list-overlay label {
@@ -925,7 +962,7 @@ body {
   display: flex;
   gap: 4px;
   padding: 4px;
-  background: #d4d0c8;
+  border-top: 1px solid var(--line);
 }
 
 /* 看板エディタ。ログ欄の上に重ねる */
@@ -934,17 +971,18 @@ body {
   inset: 8px;
   display: flex;
   flex-direction: column;
-  background: #d4d0c8;
-  border: 2px outset #fff;
-  box-shadow: 0 2px 12px rgb(0 0 0 / 35%);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 45%);
   z-index: 2;
 }
 
 .board-title {
-  padding: 2px 6px;
-  background: #0a246a;
-  color: #fff;
+  padding: 8px 14px;
   font-weight: bold;
+  border-bottom: 1px solid var(--line);
 }
 
 .board-toolbar {
@@ -997,7 +1035,8 @@ body {
 .board-preview {
   flex: 1;
   overflow-y: auto;
-  border: 2px inset #fff;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
 }
 
 .board-buttons {
@@ -1114,11 +1153,12 @@ body {
 .gra-picker .gra {
   padding: 2px;
   border: 2px solid transparent;
-  background: #fff;
+  border-radius: 6px;
+  background: var(--surface-2);
 }
 
 .gra-picker .gra.selected {
-  border-color: #0a246a;
+  border-color: #ffd27a;
 }
 
 .gra-picker .gra span {
@@ -1275,17 +1315,18 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: #e8e6e0;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #a8a49c;
-  border: 3px solid #e8e6e0;
+  background: rgb(255 255 255 / 28%);
+  border: 3px solid transparent;
+  background-clip: padding-box;
   border-radius: 7px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #888;
+  background-color: rgb(255 255 255 / 45%);
 }
 
 /* 語や数を聞くダイアログ(AskDialog) */
@@ -1300,10 +1341,12 @@ body {
 }
 .ask-dialog {
   min-width: 280px;
-  padding: 10px 14px;
-  background: #fff;
-  border: 1px solid #808080;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
+  padding: 12px 16px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 45%);
 }
 .ask-dialog h2 {
   margin: 0 0 8px;
@@ -1328,11 +1371,13 @@ body {
   position: fixed;
   z-index: 30;
   margin: 0;
-  padding: 2px 0;
+  padding: 4px 0;
   list-style: none;
-  background: #fff;
-  border: 1px solid #808080;
-  box-shadow: 0 2px 6px rgb(0 0 0 / 25%);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 45%);
 }
 .tag-menu li {
   position: relative;
@@ -1341,7 +1386,7 @@ body {
   cursor: default;
 }
 .tag-menu li:hover {
-  background: #cde;
+  background: rgb(255 255 255 / 12%);
 }
 .tag-menu ul {
   display: none;
@@ -1356,8 +1401,8 @@ body {
 /* macOS の窓の中のメニューバー(MenuBar.tsx) */
 .menu-bar {
   display: flex;
-  border-bottom: 1px solid #c0c0c0;
-  background: #f6f6f6;
+  border-bottom: 1px solid #000;
+  background: #1a1e1a;
   user-select: none;
 }
 
@@ -1381,7 +1426,7 @@ body {
 
 .menu-title.open,
 .menu-item:hover {
-  background: #3b7de0;
+  background: rgb(255 255 255 / 16%);
   color: #fff;
 }
 
@@ -1392,9 +1437,11 @@ body {
   z-index: 20;
   min-width: 220px;
   padding: 4px 0;
-  background: #fff;
-  border: 1px solid #b0b0b0;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  box-shadow: 0 3px 8px rgb(0 0 0 / 45%);
   display: flex;
   flex-direction: column;
 }
@@ -1412,7 +1459,7 @@ body {
 
 .menu-header {
   padding: 3px 12px 1px 8px;
-  color: #808080;
+  color: var(--text-dim);
   font-size: 90%;
 }
 
@@ -1452,7 +1499,7 @@ body {
 /* リストの今のページの行の、1桁の番号(#84) */
 .list-key {
   margin-right: 4px;
-  color: #808080;
+  color: var(--text-dim);
 }
 
 .download-list td {
@@ -1481,10 +1528,12 @@ button > svg:only-child {
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 2px 4px;
-  background: #f0f0f0;
-  border: 1px solid #a0a0a0;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  padding: 3px 6px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 45%);
 }
 
 .log-find input {
@@ -1511,40 +1560,40 @@ button > svg:only-child {
  * 地図を出しているタブ(.modern)。地図を main 窓いっぱいに描き、地名と HP・MP、方角、ログ、入力欄を重ねる。
  * 文字は白に黒の縁取り、色の付いた文字は白へ寄せて薄くする(App.tsx の lightenColors)
  */
-.main.modern {
+.main {
   --edge: #000;
   --outline: -1px -1px 0 var(--edge), 0 -1px 0 var(--edge), 1px -1px 0 var(--edge), -1px 0 0 var(--edge), 1px 0 0 var(--edge),
     -1px 1px 0 var(--edge), 0 1px 0 var(--edge), 1px 1px 0 var(--edge);
   background: #101410;
 }
 
-.main.modern .tab-bar {
+.main .tab-bar {
   background: #1a1e1a;
   border-bottom-color: #000;
 }
 
-.main.modern .tab {
+.main .tab {
   background: #2c322c;
   border-color: #000;
   color: #ddd;
 }
 
-.main.modern .tab.active {
+.main .tab.active {
   background: #4a544a;
   color: #fff;
 }
 
-.main.modern .tab.unread {
+.main .tab.unread {
   background: #6a3434;
 }
 
-.main.modern .tab-label,
-.main.modern .tab-close {
+.main .tab-label,
+.main .tab-close {
   color: inherit;
 }
 
 /* 地図を出している間の本文。左に地図の欄 (.stage)、右にサイドパネルとアイコンの列を並べる */
-.main-body.modern {
+.main-body {
   position: relative;
   flex-direction: row;
 }
@@ -1740,11 +1789,11 @@ button > svg:only-child {
   inset: 0;
 }
 
-.map-window.modern {
+.map-window {
   background: #101410;
 }
 
-.map-window.modern .map-area {
+.map-window .map-area {
   background: #101410;
 }
 
@@ -1903,7 +1952,7 @@ button > svg:only-child {
   box-shadow: 0 2px 10px rgb(0 0 0 / 35%);
 }
 
-.main.modern .log-area .phi-log {
+.main .log-area .phi-log {
   background: transparent;
   color: #fff;
   text-shadow: var(--outline);
@@ -1915,26 +1964,26 @@ button > svg:only-child {
 
 /* リストはログ欄の下端に揃え、上へ伸ばす。ログ欄を小にした時(窓の 20%)に、魔法の一覧などが見切れた為。
    選択肢が少なくても、1 ページの 9 行(1 行 20px)が入る高さにする。窓の 60% を超える時は中でスクロールする */
-.main.modern .list-overlay {
+.main .list-overlay {
   top: auto;
   max-height: 60vh;
   z-index: 5;
 }
 
-.main.modern .list-overlay ul {
+.main .list-overlay ul {
   flex: 0 1 auto;
   min-height: min(calc(9 * 20px), calc(60vh - 45px));
 }
 
 /* 行が少ない時も、新しい行を枠の下に寄せる */
-.main.modern .log-area .phi-log > div {
+.main .log-area .phi-log > div {
   min-height: 100%;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
 }
 
-.main.modern .phi-log [data-lc] {
+.main .phi-log [data-lc] {
   color: var(--lc) !important;
 }
 
@@ -2070,7 +2119,7 @@ button > svg:only-child {
   opacity: 0.35;
 }
 
-.main.modern .status-bar {
+.main .status-bar {
   display: none;
 }
 
@@ -2090,7 +2139,7 @@ button > svg:only-child {
 }
 
 /* モダンはログが左下にあるので、右下に出す */
-.map-window.modern .map-follow {
+.map-window .map-follow {
   left: auto;
   right: 16px;
   /* 魔法の列 (.spell-bar、高さ 58px) の上。同じ所に置いていた為、列の裏に隠れて見えなかった */
@@ -2667,7 +2716,7 @@ button > svg:only-child {
 }
 
 /* モダンの看板エディタは main 窓いっぱい。ログと priv の欄(4)、カバンとステータスのボタン(5)より上で、カバン(7)より下 */
-.main-body.modern .board-editor {
+.main-body .board-editor {
   z-index: 6;
 }
 
