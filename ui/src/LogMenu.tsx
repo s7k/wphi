@@ -24,6 +24,12 @@ export function LogMenu(props: {
   onSend: (text: string) => void;
   onShow: (text: string) => void;
   onToggle: (key: keyof Settings) => void;
+  /** ログを最下行に固定する・自動で保存する (入力欄の上のボタンだった物) */
+  logFollow: boolean;
+  onLogFollow: () => void;
+  logSave: boolean;
+  onLogSave: () => void;
+  onOpenLogDir: () => void;
   onClose: () => void;
 }) {
   useEffect(() => {
@@ -58,6 +64,19 @@ export function LogMenu(props: {
       {item("発言欄にコピー", () => props.onToInput(text(s.logTagDeleteAlways)))}
       {item("発言する", () => props.onSend(text(s.logTagDeleteAlways)))}
       {item("タグを表示する", () => props.onShow(text(false)))}
+      <li className="separator" />
+      <li onClick={props.onLogFollow}>
+        <span className="menu-check">{props.logFollow ? "✓" : ""}</span>
+        ログを最下行に固定
+      </li>
+      <li onClick={props.onLogSave}>
+        <span className="menu-check">{props.logSave ? "✓" : ""}</span>
+        ログを自動で保存
+      </li>
+      <li onClick={props.onOpenLogDir}>
+        <span className="menu-check" />
+        ログの保存先を開く
+      </li>
       <li className="separator" />
       {COPY_TOGGLES.map(([key, label]) => (
         <li key={key} onClick={() => props.onToggle(key)}>

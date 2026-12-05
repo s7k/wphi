@@ -958,6 +958,9 @@ export function App() {
       if (session === null) return void alertBox("キャラに接続してから選んでください。");
       // 入力欄のツールバーと同じ切り替え。状態は InputEditor が持つ
       if (INPUT_MENU.includes(id)) return void window.dispatchEvent(new CustomEvent(INPUT_MENU_EVENT, { detail: id }));
+      if (id === "log-follow") return setLogFollow((v) => !v);
+      if (id === "log-save" && session !== null) return setLogSave(session, !tabOf(session)?.logSave);
+      if (id === "open-log-dir" && session !== null) return void openLogDir(session);
       if (id === "priv") return togglePriv(session);
       if (id === "log-find") return setFindOpen(true);
       const label = tabOf(session)?.label ?? "";
@@ -1735,6 +1738,19 @@ export function App() {
 
   const tab = tabs.find((t) => t.session === active);
 
+  /** ログの自動保存 (Philly の LogAutoSave) をタブごとに入り切りする */
+  const setLogSave = (session: number, on: boolean) => {
+    const t = tabOf(session);
+    if (!t) return;
+    update(session, (x) => ({ ...x, logSave: on }));
+    if (on)
+      saveLog(t.label, timePrefix() + "ログの保存を始めました", settingsRef.current.logSaveHtml)
+        .then((path) => path && append(session, systemOk(`ログを ${path} に保存します`)))
+        .catch(console.error);
+  };
+  const openLogDir = (session: number) =>
+    invoke("open_log_dir", { label: tabOf(session)?.label ?? "" }).catch((e) => append(session, systemNg(String(e))));
+
   /** サイドパネルの中身 */
   const sideContent = (tab: Tab) => {
     switch (tab.side) {
@@ -2022,6 +2038,11 @@ export function App() {
               }}
               onSend={(text) => sendItemLines(tab.session, text)}
               onShow={(text) => alertBox(text)}
+              logFollow={logFollow}
+              onLogFollow={() => setLogFollow((v) => !v)}
+              logSave={tab.logSave}
+              onLogSave={() => setLogSave(tab.session, !tab.logSave)}
+              onOpenLogDir={() => void openLogDir(tab.session)}
               onToggle={(key) => {
                 const next = { ...settings, [key]: !settings[key] };
                 setSettings(next);
@@ -2038,6 +2059,15 @@ export function App() {
               onMore={(text) => requestMore(tab.session, text)}
             />
           )}
+          {/* 入力欄はログの枠の下端に置く */}
+          <InputEditor
+            talkAdd={tab.talkAdd ?? ""}
+            party={tab.party?.length || tab.partyMode ? { mode: !!tab.partyMode, unread: !!tab.partyUnread } : null}
+            onPartyMode={(on) => update(tab.session, (t) => ({ ...t, partyMode: on, partyUnread: on ? false : t.partyUnread }))}
+            session={tab.session}
+            sessions={tabs.filter((t) => !t.closed).map((t) => t.session)}
+            disabled={tab.closed}
+          />
         </div>
         </div>
         {tab.side && (
@@ -2066,28 +2096,6 @@ export function App() {
             reload();
           }}
           onError={setError}
-        />
-      )}
-      {tab && (
-        <InputEditor
-          talkAdd={tab.talkAdd ?? ""}
-          logFollow={logFollow}
-          onLogFollow={setLogFollow}
-          logSave={tab.logSave}
-          onLogSave={(on) => {
-            update(tab.session, (t) => ({ ...t, logSave: on }));
-            if (on)
-              saveLog(tab.label, timePrefix() + "ログの保存を始めました", settings.logSaveHtml)
-                .then((path) => path && append(tab.session, systemOk(`ログを ${path} に保存します`)))
-                .catch(console.error);
-          }}
-          onOpenLogDir={() => invoke("open_log_dir", { label: tab.label }).catch((e) => append(tab.session, systemNg(String(e))))}
-          onPriv={() => togglePriv(tab.session)}
-          party={tab.party?.length || tab.partyMode ? { mode: !!tab.partyMode, unread: !!tab.partyUnread } : null}
-          onPartyMode={(on) => update(tab.session, (t) => ({ ...t, partyMode: on, partyUnread: on ? false : t.partyUnread }))}
-          session={tab.session}
-          sessions={tabs.filter((t) => !t.closed).map((t) => t.session)}
-          disabled={tab.closed}
         />
       )}
       <div className="status-bar">{tab ? (tab.closed ? "切断" : "接続中") : "キャラ選択"}</div>

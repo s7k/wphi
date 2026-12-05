@@ -131,27 +131,6 @@ body {
   justify-content: flex-end;
 }
 
-.input-toolbar {
-  display: flex;
-  gap: 4px;
-  padding: 2px;
-}
-
-.toggle {
-  padding: 0 6px;
-  border: 1px outset #fff;
-  user-select: none;
-}
-
-.toggle input {
-  display: none;
-}
-
-.toggle.on {
-  border-style: inset;
-  background: #c0bcb4;
-}
-
 /* Philly の InputEdit。行の高さは Philly.ini の EditFontSize=14 に合わせる */
 .input-line {
   font: 14px/18px var(--ui-font);
@@ -891,9 +870,9 @@ body {
   background: #ff5050;
 }
 
-/* 入力欄の外にフォーカスがある時は Philly の移動モード(EditBackgroundDisableColor = clBtnFace) */
-.input-line:not(:focus) {
-  background: #d4d0c8;
+/* 入力欄の外にフォーカスがある時は Philly の移動モード(EditBackgroundDisableColor = clBtnFace)。暗い地で薄く見せる */
+.main .input-line:not(:focus) {
+  opacity: 0.6;
 }
 
 .phi-log:focus {
@@ -1481,8 +1460,7 @@ body {
 }
 
 /* ボタンのアイコン(lucide-react)。文字の大きさと色に合わせる */
-button > svg,
-.toggle > svg {
+button > svg {
   width: 1.1em;
   height: 1.1em;
   vertical-align: -0.2em;
@@ -1490,8 +1468,7 @@ button > svg,
   flex-shrink: 0;
 }
 
-button > svg:only-child,
-.toggle > svg:only-child {
+button > svg:only-child {
   margin-right: 0;
 }
 
@@ -2034,32 +2011,63 @@ button > svg:only-child,
   background: rgb(255 255 255 / 28%);
 }
 
-/* 入力欄とボタンは一番下。地図が透けて見えるよう暗くするだけ */
-.main.modern .input-area {
-  border-top: none;
-  background: #101410;
+/* ログの枠は縦に、ログ、入力欄の順に積む */
+.stage > .log-area {
+  flex-direction: column;
 }
 
-.main.modern .toggle {
-  color: #ddd;
-  background: transparent;
-  border-color: #555;
+.stage > .log-area > .log-menu-area {
+  display: flex;
+  flex: 1;
+  min-height: 0;
 }
 
-.main.modern .toggle.on {
-  background: #4a544a;
-  color: #fff;
+/* 入力欄。ログの枠の下端 */
+.log-area > .input-area {
+  flex: none;
+  border-top: 1px solid rgb(255 255 255 / 20%);
 }
 
-.main.modern .input-line {
-  color: #fff;
-  background: #1c221c;
-  border: 1px solid #555;
+.chat-input {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 8px 8px;
+}
+
+.chat-mode {
+  flex: none;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
   border-radius: 6px;
+  padding: 3px 4px;
+  color-scheme: dark;
 }
 
-.main.modern .input-line.loud {
+.chat-mode.unread {
+  border-color: #ff8a7a;
+}
+
+.main .input-line {
+  flex: 1;
+  min-width: 0;
+  color: #fff;
+  background: rgb(0 0 0 / 45%);
+  border: 1px solid rgb(255 255 255 / 30%);
+  border-radius: 6px;
+  resize: none;
+}
+
+.main .input-line.loud {
   background: #5a5200;
+}
+
+/* 使っていない間は、ログの上のボタンを薄くして地図を見せる */
+.stage > .log-area:not(:hover):not(:focus-within) .log-height {
+  opacity: 0.35;
 }
 
 .main.modern .status-bar {
@@ -2808,46 +2816,6 @@ button > svg:only-child,
   background: rgb(255 255 255 / 15%);
 }
 
-/* 入力欄の上の「全体」「パーティ」のタブ(App.tsx の InputEditor) */
-.chat-tabs {
-  display: flex;
-  margin-right: 6px;
-}
-
-.chat-tabs button {
-  padding: 0 10px;
-  border: 1px outset #fff;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-
-.chat-tabs button[aria-selected="true"] {
-  border-style: inset;
-  background: #c0bcb4;
-  font-weight: bold;
-}
-
-.chat-tabs button.unread {
-  background: #ffd0d0;
-}
-
-.main.modern .chat-tabs button {
-  color: #ddd;
-  border-color: #555;
-}
-
-.main.modern .chat-tabs button[aria-selected="true"] {
-  background: #4a544a;
-  color: #fff;
-}
-
-.main.modern .chat-tabs button.unread {
-  background: #7a3a3a;
-  color: #fff;
-}
-
-/* priv の相手ごとの窓(PrivPanel.tsx の PrivWindow)。main 窓の本文の中に浮かべる */
 
 /* 魔法の列 (SpellBar.tsx)。モダンの地図の右下に、覚えている呪文をアイコンで並べる */
 .spell-bar {

@@ -83,10 +83,10 @@ await page.waitForTimeout(300);
 await shot("quest");
 await page.evaluate(() => window.guideEffect("quest-end"));
 // 入力欄の上のパーティのタブ
-await page.getByRole("tab", { name: "パーティ" }).click();
+await page.locator(".chat-mode").selectOption("party");
 await page.waitForTimeout(300);
 await shot("party-chat");
-await page.getByRole("tab", { name: "全体" }).click();
+await page.locator(".chat-mode").selectOption("say");
 await page.locator(".party-hud").click();
 await page.waitForTimeout(300);
 await shot("party");
