@@ -138,7 +138,17 @@ export type UiEvent =
   /** #ex-inv。インベントリ(預かり所)の中身。名前の順で、取り出す番号は 1 から */
   | { type: "bag"; items: ItemInfo[] }
   /** #ex-inv no。出し入れ出来なかった理由 */
-  | { type: "bagRefused"; reason: string };
+  | { type: "bagRefused"; reason: string }
+  /** #ex-act。世界 (phi.cls の ACTS) がカバンの画面に出すボタン。押すと `act 名前` を送る */
+  | { type: "acts"; acts: Act[] };
+
+/** カバンの画面のボタン 1 つ (#ex-act) */
+export type Act = {
+  /** `act` の後ろに付けて送る名前 */
+  name: string;
+  /** ボタンの文字 */
+  label: string;
+};
 
 /** 仲間 1 人(phi_dm の docs/dev/protocol-v6.md の「仲間の一覧」。Party eye の情報に HP・MP・状態異常を足した物) */
 export type PartyMember = {

@@ -30,3 +30,9 @@ test("パーティを抜けたらパーティのタブから戻し、話せる�
   const t = tab();
   assert.equal(tabEvent(t, { type: "log" } as UiEvent, 0), t, "タブを書き換えない出来事");
 });
+
+test("世界がカバンの画面に出すボタン (#ex-act) を覚え、空なら消す", () => {
+  const acts = [{ name: "exchange", label: "両替" }];
+  assert.deepEqual(tabEvent(tab(), { type: "acts", acts } as UiEvent, 0).acts, acts);
+  assert.equal(tabEvent(tab({ acts }), { type: "acts", acts: [] } as UiEvent, 0).acts, undefined);
+});

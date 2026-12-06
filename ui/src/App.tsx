@@ -34,7 +34,7 @@ import { ListOverlay } from "./ListOverlay";
 import { checkAll, listNo, listOk, moreNo, moveListCursor, receiveList, type ListFlow, type ListState } from "./list.ts";
 import { trace } from "./trace.ts";
 import { PREDICT_TICK_MS, Predictor } from "./predict.ts";
-import { CHAR_ACTION_EVENT, EAGLE_EYE_EVENT, MAP_STATE_EVENT, PARTY_FOLLOW_EVENT, type CharAction, PARTY_OPEN_EVENT, TRANSFER_NO, TRANSFER_YES, type FloorItem, type TalkWord, type Quest, type TradeSide, type ItemInfo, type PartyMember, type MapState, type Skill, type Spell, type UiEvent } from "./protocol";
+import { CHAR_ACTION_EVENT, EAGLE_EYE_EVENT, MAP_STATE_EVENT, PARTY_FOLLOW_EVENT, type CharAction, PARTY_OPEN_EVENT, TRANSFER_NO, TRANSFER_YES, type FloorItem, type TalkWord, type Quest, type TradeSide, type Act, type ItemInfo, type PartyMember, type MapState, type Skill, type Spell, type UiEvent } from "./protocol";
 import { Window } from "@tauri-apps/api/window";
 import { LogFind } from "./LogFind";
 import { pushLine, pushLines, scopeLogCss, type LogLine } from "./logLines.ts";
@@ -154,6 +154,8 @@ export type Tab = {
   /** 取引の両方の出す物 (#v6 Y。#192)。取引していなければ undefined */
   trade?: { name: string; me: TradeSide; you: TradeSide };
   bagMessage?: string;
+  /** 世界がカバンの画面に出すボタン (#ex-act)。無ければ undefined */
+  acts?: Act[];
   /** 仲間の一覧(#v6 P。自分が先頭)。パーティに入っていなければ空 */
   party?: PartyMember[];
   /** 仲間の発言("名前" > 本文)の行。入力欄の上のパーティのタブで出す */
@@ -1513,6 +1515,7 @@ export function App() {
         case "trade":
         case "bag":
         case "bagRefused":
+        case "acts":
         case "edit": {
           const now = performance.now();
           update(session, (t) => tabEvent(t, ev, now));
@@ -1779,6 +1782,9 @@ export function App() {
                 items={tab.items ?? []}
                 bag={tab.bag ?? null}
                 message={tab.bagMessage ?? ""}
+                acts={tab.acts}
+                // 両替などの後はカバンの中身が変わるので取り直す
+                onAct={(name) => sendBag(tab.session, `act ${name}\n#ex-inv list`)}
                 onPut={(slot) => sendBag(tab.session, `#ex-inv put ${slot}`)}
                 onGet={(no) => sendBag(tab.session, `#ex-inv get ${no}`)}
                 onDrop={(no, count) => sendBag(tab.session, `#ex-inv drop ${no} ${count}`)}

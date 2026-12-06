@@ -4,7 +4,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { lightenColors } from "./logLines.ts";
 import { Search } from "lucide-react";
 import { PALETTE } from "./pixelIcons.ts";
-import type { FloorItem, ItemInfo } from "./protocol";
+import type { Act, FloorItem, ItemInfo } from "./protocol";
+import { stripTags } from "./mapPop";
 import { SORTS, sortItems } from "./bagSort.ts";
 import { ICON_COUNT, IT, iconOf, isEpic, tintOf } from "./itemIcon.ts";
 
@@ -174,6 +175,10 @@ export function BagPanel(props: {
   /** インベントリの中身。まだ届いていなければ null */
   bag: ItemInfo[] | null;
   message: string;
+  /** 世界がカバンの画面に出すボタン (#ex-act。両替など)。無ければ出さない */
+  acts?: Act[];
+  /** ボタンを押した時。`act 名前` を送る */
+  onAct: (name: string) => void;
   onPut: (slot: number) => void;
   onGet: (no: number) => void;
   /** カバンの no 番の物と同じ名前の物を count 個、足元へ置く (#ex-inv drop) */
@@ -308,6 +313,15 @@ export function BagPanel(props: {
                 </div>
               ),
             )}
+          </div>
+        )}
+        {props.acts && (
+          <div className="bag-acts">
+            {props.acts.map((a) => (
+              <button key={a.name} type="button" className="bag-act" onClick={() => props.onAct(a.name)}>
+                {stripTags(a.label)}
+              </button>
+            ))}
           </div>
         )}
         <div className="bag-title">
