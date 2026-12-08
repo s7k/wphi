@@ -2476,12 +2476,24 @@ mod tests {
             p.feed(b"#v6 F ."),
             vec![Event::Fields {
                 cells: vec![
-                    FieldCell { at: Pos { x: 3, y: 4 }, warn: true, element: Some("fire".into()) },
-                    FieldCell { at: Pos { x: 3, y: 5 }, warn: false, element: None },
+                    FieldCell {
+                        at: Pos { x: 3, y: 4 },
+                        warn: true,
+                        element: Some("fire".into())
+                    },
+                    FieldCell {
+                        at: Pos { x: 3, y: 5 },
+                        warn: false,
+                        element: None
+                    },
                 ]
             }]
         );
-        assert_eq!(p.feed(b"#v6 F ."), vec![Event::Fields { cells: vec![] }], "場が無くなった");
+        assert_eq!(
+            p.feed(b"#v6 F ."),
+            vec![Event::Fields { cells: vec![] }],
+            "場が無くなった"
+        );
         assert!(p.feed(b"#v6 S 1\tef=1\tfn=6\tname=Fire ball").is_empty());
         assert!(p.feed(b"#v6 S 2\tef=9\tfn=0\tname=/*color=cyan*/Cure/*.*/").is_empty());
         let evs = p.feed(b"#v6 S .");

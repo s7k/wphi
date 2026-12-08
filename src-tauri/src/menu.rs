@@ -363,7 +363,14 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
             if *id == "-" {
                 sub.append(&PredefinedMenuItem::separator(app)?)?;
             } else if VIEW_CHECKS.contains(id) {
-                sub.append(&CheckMenuItem::with_id(app, *id, label(text), true, false, None::<&str>)?)?;
+                sub.append(&CheckMenuItem::with_id(
+                    app,
+                    *id,
+                    label(text),
+                    true,
+                    false,
+                    None::<&str>,
+                )?)?;
             } else {
                 sub.append(&MenuItem::with_id(app, *id, label(text), true, None::<&str>)?)?;
             }
