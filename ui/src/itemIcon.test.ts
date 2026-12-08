@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { BAG_ICON, IT, iconOf, isEpic, tintOf } from "./itemIcon.ts";
 import type { ItemInfo } from "./protocol";
 
-const item = (name: string, it: number, effect = 0, wt = 0) => ({ name, it, wt, op: [0, 0, effect, 0] }) as unknown as ItemInfo;
+const item = (name: string, it: number, effect = 0, wt = 0, se = 0) => ({ name, it, wt, op: [0, 0, effect, se] }) as unknown as ItemInfo;
 
 test("契約書と解毒薬は効果の番号で決まる", () => {
   assert.equal(iconOf(item("Priest contract", IT.charge, 99)), 22);
@@ -50,4 +50,14 @@ test("材質の色は武器と鎧の絵にだけ乗せる", () => {
   assert.equal(tintOf(mt("Silver ring", IT.accessory, 4)), undefined);
   assert.equal(tintOf(mt("Alnes sword", IT.weapon, 14)), undefined);
   assert.ok(isEpic(mt("Alnes sword", IT.weapon, 14)));
+});
+
+test("Hit is Use と Hit with Use のチャージの品は、手に持って振る武器なので武器の型の絵", () => {
+  // Alnes の Starpiercer (剣の型 1、特殊効果 30 Hit is Use)。薬の絵 (15) にしない
+  assert.equal(iconOf(item("Starpiercer", IT.charge, 2, 1, 30)), 1);
+  assert.equal(iconOf(item("Thunder axe", IT.charge, 1, 5, 31)), 5);
+  // 弓は名前で弓の絵のまま
+  assert.equal(iconOf(item("Sylva longbow", IT.charge, 1, 1, 30)), 45);
+  // 特殊効果の無いチャージの品は今まで通り
+  assert.equal(iconOf(item("Healing potion", IT.charge, 9, 0, 0)), 15);
 });

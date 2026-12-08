@@ -71,8 +71,14 @@ const NAME_ICON: [number, RegExp, number][] = [
   [OTHER, word("key"), ICON.key],
 ];
 
+/** 特殊効果 (op[3]) が Hit is Use (30) か Hit with Use (31) のチャージの品。手に持って振る武器なので、武器の型の絵にする (Starpiercer など) */
+const SE_HIT_IS_USE = 30;
+const SE_HIT_WITH_USE = 31;
+const swungCharge = (it: ItemInfo) =>
+  it.it === IT.charge && (it.op[3] === SE_HIT_IS_USE || it.op[3] === SE_HIT_WITH_USE) && !word("bow|longbow").test(it.name);
+
 export function iconOf(it: ItemInfo): number {
-  if (it.it === IT.weapon) return it.wt >= 0 && it.wt < WEAPON_COUNT ? it.wt : 1;
+  if (it.it === IT.weapon || swungCharge(it)) return it.wt >= 0 && it.wt < WEAPON_COUNT ? it.wt : 1;
   if (it.it === IT.charge && CHARGE_ICON[it.op[2]] !== undefined) return CHARGE_ICON[it.op[2]]!;
   const use = ITEM_ICON[it.it] === undefined ? OTHER : it.it;
   return NAME_ICON.find(([u, re]) => u === use && re.test(it.name))?.[2] ?? ITEM_ICON[it.it] ?? BAG_ICON;
