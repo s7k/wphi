@@ -495,7 +495,12 @@ export function MapView() {
     // 揺らぎは北固定の時だけ。自キャラの世界の座標は #ex-pos、無ければ #v6 G で数えた位置
     const selfAt = map?.pos ?? (state.walk && { x: state.walk.x, y: state.walk.y });
     const origin = variety && northFix && selfAt ? { x: selfAt.x - board.self.x, y: selfAt.y - board.self.y } : undefined;
-    const input = { ...board, mapset: state.mapset, origin };
+    // 地図の色の調子 (#fx tone)。地形と床の品にだけ掛け、キャラと上に重ねる名前は元の色のまま (drawMap)。
+    // 揺れは描き直す度 (動きの切り替えの 0.5 秒おき) に、6 秒で一往復する色相のずれを足す
+    const tone = state.tone;
+    const wob = tone?.wobble ? tone.wobble * Math.sin((performance.now() / 6000) * 2 * Math.PI) : 0;
+    const filter = tone ? `brightness(${tone.bright}%) hue-rotate(${tone.hue + wob}deg) saturate(${tone.sat}%)` : undefined;
+    const input = { ...board, mapset: state.mapset, origin, filter };
     if (!s) {
       // 滑らせている他のキャラは、残りの分だけ前の位置へずらして描き、終わるまで描き直す
       if (glides.current.size) {
@@ -557,7 +562,7 @@ export function MapView() {
   useEffect(() => {
     layerDirty.current = true;
     paint.current();
-  }, [board, frame, loaded, state?.mapset, state?.defines?.join(), variety]);
+  }, [board, frame, loaded, state?.mapset, state?.defines?.join(), variety, state?.tone?.bright, state?.tone?.hue, state?.tone?.sat, state?.tone?.wobble]);
 
   const canvasLeft = snap((area.w - boardW * CHIP_SIZE * zoom) / 2);
   const canvasTop = snap((area.h - (boardH * CHIP_SIZE + MAP_TOP) * zoom) / 2);
@@ -713,7 +718,6 @@ export function MapView() {
       </div>,
     ];
   });
-  const tone = state?.tone;
   // 場の呪文 (#v6 F)。予兆のマスは属性の色の枠で脈打ち、効いているマスは属性の色で光る。座標は視界の座標なので、#v6 E と同じく表示している範囲の左上を引く
   const fieldEls = (state?.fields ?? []).map((f, i) => (
     <div
@@ -775,8 +779,6 @@ export function MapView() {
             ref={mapCanvas}
             width={boardW * CHIP_SIZE}
             height={boardH * CHIP_SIZE + MAP_TOP}
-            // 地図の色の調子 (#fx tone)。地図の絵にだけ掛け、上に重ねる名前や場の呪文のマスは元の色のまま。揺れは style.css の tone-wobble
-            className={tone?.wobble ? "tone-wobble" : undefined}
             // 中央に置く。位置を整数にして、半ピクセルずれて画像がにじまないようにする
             style={{
               cursor,
@@ -785,14 +787,7 @@ export function MapView() {
               imageRendering: zoom === 1 ? undefined : "pixelated",
               left: canvasLeft,
               top: canvasTop,
-              ...(tone && {
-                filter: `brightness(${tone.bright}%) hue-rotate(${tone.hue}deg) saturate(${tone.sat}%)`,
-                "--tb": `${tone.bright}%`,
-                "--th": `${tone.hue}deg`,
-                "--ts": `${tone.sat}%`,
-                "--tw": `${tone.wobble}deg`,
-              }),
-            } as React.CSSProperties}
+            }}
             onMouseMove={onMouseMove}
             onMouseDown={onMouseDown}
             onMouseUp={onMouseUp}

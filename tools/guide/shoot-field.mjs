@@ -35,9 +35,10 @@ await map.screenshot({ path: `${out}/field-breath.png` });
 // 地図の色の調子 (#fx tone)
 await page.evaluate(() => window.guideEffect("fx-tone-30"));
 await page.waitForTimeout(400);
-await map.screenshot({ path: `${out}/tone-30.png` });
+const clip = await map.boundingBox();
+await page.screenshot({ path: `${out}/tone-30.png`, clip });
 await page.evaluate(() => window.guideEffect("fx-tone-90"));
 await page.waitForTimeout(400);
-await map.screenshot({ path: `${out}/tone-90.png` });
+await page.screenshot({ path: `${out}/tone-90.png`, clip });
 await page.evaluate(() => window.guideEffect("fx-tone-end"));
 await browser.close();

@@ -787,15 +787,6 @@ body {
   to { transform: translateY(25%); opacity: 0; }
 }
 
-/* 地図の色の調子の揺れ (#fx tone の揺れが 0 でない時、map.tsx の canvas)。色相を ±揺れの幅で往復させる */
-.tone-wobble {
-  animation: tone-wobble 6s ease-in-out infinite alternate;
-}
-@keyframes tone-wobble {
-  from { filter: brightness(var(--tb)) hue-rotate(calc(var(--th) - var(--tw))) saturate(var(--ts)); }
-  to { filter: brightness(var(--tb)) hue-rotate(calc(var(--th) + var(--tw))) saturate(var(--ts)); }
-}
-
 /* 場の呪文のマス (#v6 F、map.tsx の fieldEls)。色は下の fx-属性 の --fx。属性の無い呪文は赤 */
 .field-cell {
   position: absolute;

@@ -55,6 +55,8 @@ export interface ImageRefs {
 }
 
 export interface DrawMapInput {
+  /** 地形と床の品に掛ける Canvas のフィルタ (#fx tone の地図の色の調子)。キャラには掛けない */
+  filter?: string;
   /** 盤面の幅と高さ(マス) */
   width: number;
   height: number;
@@ -229,6 +231,8 @@ export function drawMap(
 
   // 行ごとに チップ → 水縁 → 看板 → アイテム → キャラ の順で重ね描画。
   for (let row = r0; row <= r1; row++) {
+    // 地形と床の品には地図の色の調子を掛け、キャラ (4.) の前で外す。行ごとに描くので、下の行の壁がキャラに重なる順はそのまま
+    ctx.filter = input.filter ?? 'none';
     // 1. ベースチップ
     if (chipImg) {
       for (let col = c0; col <= c1; col++) {
@@ -314,6 +318,7 @@ export function drawMap(
       }
     }
 
+    ctx.filter = 'none';
     // 4. キャラ(この行)。同じマスに2人いれば横にずらす(arrangeRow)。
     // 2x2 の大きな敵は体の一番下の行で、2x2 の大きさに描く(下の行の壁や木が体に重なるように)
     const rowChars = input.chars.filter((c) => !isBig(c.gigant) && c.y === row && inRange(c) && !((slide || input.only === 'others') && atCenter(c)));
