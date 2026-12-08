@@ -140,6 +140,32 @@ fn big_frame() -> Vec<Vec<u8>> {
     lines
 }
 
+/// 4x4 の大きな敵 (印 'Q'、phidm-v6 の phi.ed :O B4) が南へブレスを吐く所 (場の呪文 #v6 F)。
+/// 竜の体は自キャラの北の 4x4、ブレスは竜の前の扇 (自キャラまで届く) で、根元の 2 列が効いていて (a)、先の 3 列は予兆 (w)
+fn quad_frame() -> Vec<Vec<u8>> {
+    let mut lines = frame(6, 8, b'B');
+    let (vw, vh) = view();
+    let (cx, cy) = ((vw - 1) / 2, (vh - 1) / 2);
+    let (bx, by) = (cx - 1, cy - 6);
+    let mut l = format!("#v6 O C0010:{bx:02} {by:02} F ").into_bytes();
+    let mut n = codec::encode("Chaos dragon Nidhral");
+    n.resize(31, b' ');
+    l.extend_from_slice(&n);
+    l.extend_from_slice(b" 00 t_dragonk       Q 02 ");
+    let at = lines.len() - 2;
+    lines.insert(at, l);
+    // 竜の前 (体の南の縁の真ん中) から南へ 5 列の扇
+    for k in 1..=5 {
+        for w in -(k / 2)..=(k / 2) {
+            let (x, y) = (bx + 1 + w, by + 3 + k);
+            let ph = if k <= 2 { 'a' } else { 'w' };
+            lines.push(format!("#v6 F {x:02} {y:02} {ph} fire").into_bytes());
+        }
+    }
+    lines.push(b"#v6 F .".to_vec());
+    lines
+}
+
 /// カバンの中が 95 個 (素材を名前を変えて並べる)
 fn bag_many() -> Vec<Vec<u8>> {
     let mut lines: Vec<Vec<u8>> = (1..=95)
@@ -332,6 +358,19 @@ fn effect_lines(scene: &str) -> Vec<Vec<u8>> {
             "DM Kotone は 市場の猫 を /*.*/Fire ball /*color=gray*/で攻撃した. [/*color=-hp*/30/*color=gray*/ hp] ",
         ],
         // 演出の確かめ用 (ガイドの画像には使わない)
+        // 場の呪文 (#v6 F)。市場の猫の周りに炎の柱の予兆 (w)、Kotone の前に効いている冷気 (a)
+        "fx-field" => &[
+            "#v6 F 16 13 w fire",
+            "#v6 F 15 13 w fire",
+            "#v6 F 17 13 w fire",
+            "#v6 F 16 14 w fire",
+            "#v6 F 18 12 a water",
+            "#v6 F 17 11 a water",
+            "#v6 F 17 12 a water",
+            "#v6 F 17 13 a water",
+            "#v6 F .",
+        ],
+        "fx-field-end" => &["#v6 F ."],
         "fx-explode" => &["#v6 E magic 19 12 16 13 fire explode"],
         "fx-chant" => &["#v6 E chant 19 12 19 12 none - 14"],
         "fx-swirl" => &[
@@ -423,6 +462,7 @@ fn main() {
                             "near" => frame(8, 8, b'R'),
                             "back" => frame(6, 8, b'R'),
                             "big" => big_frame(),
+                            "quad" => quad_frame(),
                             // カバンに 1 ページ (40 個) を超える 95 個。ページの切り替えを試す時
                             "bag-many" => bag_many(),
                             _ => effect_lines(&scene),

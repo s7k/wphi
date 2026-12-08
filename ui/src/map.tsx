@@ -764,12 +764,12 @@ export function MapView(props: { embedded?: boolean; modern?: boolean }) {
       </div>,
     ];
   });
-  // 場の呪文 (#v6 F)。予兆のマスは属性の色の枠で脈打ち、効いているマスは属性の色で光る
+  // 場の呪文 (#v6 F)。予兆のマスは属性の色の枠で脈打ち、効いているマスは属性の色で光る。座標は視界の座標なので、#v6 E と同じく表示している範囲の左上を引く
   const fieldEls = (state?.fields ?? []).map((f, i) => (
     <div
       key={`fd${i}-${f.at.x}-${f.at.y}`}
       className={`field-cell ${f.warn ? "warn" : "on"}${f.element ? ` fx-${f.element}` : ""}`}
-      style={{ ...cellAt(f.at), "--cell": `${CHIP_SIZE * zoom}px` } as React.CSSProperties}
+      style={{ ...cellAt({ x: f.at.x - (board?.view.x ?? 0), y: f.at.y - (board?.view.y ?? 0) }), "--cell": `${CHIP_SIZE * zoom}px` } as React.CSSProperties}
     />
   ));
   // 対象 (#183) を枠で囲む。名前は地図がキャラの下に出しているので出さない。自動攻撃中は枠を赤くする
