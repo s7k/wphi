@@ -1170,6 +1170,9 @@ export function App() {
       case "marks":
         s.marks = ev.marks;
         break;
+      case "fields":
+        s.fields = ev.cells;
+        break;
       case "charHp":
         s.charHp = { ...s.charHp, [ev.id]: { hp: ev.hp, ag: ev.ag, merc: ev.merc, low: ev.low } };
         break;

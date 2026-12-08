@@ -121,6 +121,7 @@ export type UiEvent =
   | { type: "trade"; id: number; name: string; me: TradeSide; you: TradeSide }
   | { type: "tradeEnd"; reason: string }
   | { type: "tradeRefused"; reason: string }
+  | { type: "fields"; cells: FieldCell[] }
   | { type: "effect"; kind: string; from?: { x: number; y: number }; at: { x: number; y: number }; element?: string; category?: string; wait?: number }
   /** #v6 S。覚えている呪文を cast の番号の順に */
   | { type: "spells"; spells: Spell[] }
@@ -223,6 +224,9 @@ export type EagleEyeEvent = {
 /** #list で active、#end-list で行が届く。閉じる時は active: false */
 export type ListEvent = { type: "list"; active: boolean; lines?: string[] };
 
+/** 場の呪文の 1 マス (#v6 F)。視界の座標。warn は予兆 (まだ当たらない)、element は属性の語 (fire など) */
+export type FieldCell = { at: { x: number; y: number }; warn: boolean; element?: string };
+
 /** main 窓が map 窓へ送る、アクティブなタブの状態。 */
 export type MapState = {
   session: number;
@@ -265,6 +269,8 @@ export type MapState = {
   charHp?: Record<number, { hp: number; ag: boolean; merc?: boolean; low?: boolean }>;
   /** 詠唱 (#v6 W cast=。#185)。who が無ければ自分。at は始まった時刻 (performance.timeOrigin + now の ms)、ms は長さ */
   casts?: { who?: number; at: number; ms: number }[];
+  /** 場の呪文 (#v6 F) のマス。魔物の呪文の予兆と、当たる所 */
+  fields?: FieldCell[];
   /** 攻撃の待ち (#v6 W at=) の始まった時刻と長さ (ms) */
   attackWait?: { at: number; ms: number };
   walk?: { x: number; y: number; epoch: number; at: number; ms: number; bump?: { dx: number; dy: number; at: number } };

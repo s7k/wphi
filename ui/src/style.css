@@ -776,6 +776,36 @@ body {
   to { transform: translateY(25%); opacity: 0; }
 }
 
+/* 場の呪文のマス (#v6 F、map.tsx の fieldEls)。色は下の fx-属性 の --fx。属性の無い呪文は赤 */
+.field-cell {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  width: var(--cell);
+  height: var(--cell);
+  margin: calc(var(--cell) * -0.5) 0 0 calc(var(--cell) * -0.5);
+  --fx: #ff5050;
+  box-sizing: border-box;
+}
+.field-cell.warn {
+  border: 2px dashed var(--fx);
+  background: color-mix(in srgb, var(--fx) 18%, transparent);
+  animation: field-warn 0.4s ease-in-out infinite alternate;
+}
+.field-cell.on {
+  background: radial-gradient(circle, var(--fx-core, #fff) 0%, var(--fx) 45%, transparent 75%);
+  box-shadow: 0 0 calc(var(--cell) * 0.3) var(--fx);
+  animation: field-on 0.15s ease-in-out infinite alternate;
+}
+@keyframes field-warn {
+  from { opacity: 0.45; }
+  to { opacity: 1; }
+}
+@keyframes field-on {
+  from { transform: scale(0.9); }
+  to { transform: scale(1.05); }
+}
+
 /* #v6 E の属性ごとの色 (map.tsx の fxEls)。語は DM の FN_* (docs/dev/protocol-v6.md の「戦闘の演出の位置」)。
    --fx が光の色、--fx-core が魔法弾の芯。none は既定の色のまま */
 .fx-fire { --fx: #ff7a30; --fx-core: #fff0c0; }

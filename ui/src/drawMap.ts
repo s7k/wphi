@@ -18,6 +18,7 @@ import {
   charaSrcRect,
   charCells,
   isBig,
+  bigSide,
   chipClass,
   chipIndices,
   chipSrcRect,
@@ -334,7 +335,7 @@ export function drawMap(
     const label = (c: MapChar) => {
       if (!isBig(c.gigant)) return c;
       const body = charCells(c, input.dir);
-      return { ...c, x: Math.min(...body.map((p) => p.x)) + 0.5, y: Math.max(...body.map((p) => p.y)) };
+      return { ...c, x: Math.min(...body.map((p) => p.x)) + (bigSide(c.gigant) - 1) / 2, y: Math.max(...body.map((p) => p.y)) };
     };
     drawCharaNames(ctx, input.chars.filter((c) => !atCenter(c) && shown(c)).map(label), cs, scale, width, height);
   }
@@ -447,7 +448,7 @@ function drawChara(
   ctx.drawImage(img, r.sx, r.sy, r.sw, r.sh, baseX, baseY, r.sw, r.sh);
 }
 
-/** 2x2 の大きな敵を、体の 4 マスいっぱいに描く。絵は巨大のフレーム(32×32)を広げる */
+/** 大きな敵を、体のマスいっぱいに描く (2x2 は 4 マス、4x4 は 16 マス)。絵は巨大のフレーム(32×32)を広げる */
 function drawBigChara(
   ctx: CanvasRenderingContext2D,
   ch: MapChar,
@@ -466,12 +467,13 @@ function drawBigChara(
     ctx.font = `bold ${28 * (cs / CHIP_SIZE)}px "Noto Sans JP", "Noto Sans CJK JP", "Segoe UI", "BIZ UDPGothic", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(nameInitial(ch.name), x + cs, y + cs);
+    ctx.fillText(nameInitial(ch.name), x + (cs * bigSide(ch.gigant)) / 2, y + (cs * bigSide(ch.gigant)) / 2);
     ctx.restore();
     return;
   }
   const r = charaSrcRect(ch.dir, '*', animFrame);
-  ctx.drawImage(img, r.sx, r.sy, r.sw, r.sh, x, y - raise, cs * 2, cs * 2);
+  const side = bigSide(ch.gigant);
+  ctx.drawImage(img, r.sx, r.sy, r.sw, r.sh, x, y - raise, cs * side, cs * side);
 }
 
 /** キャラ名ラベル描画((x,y)重複は後勝ち)。 */

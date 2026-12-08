@@ -284,19 +284,26 @@ export function isGiant(gigant: string | undefined): boolean {
   return gigant === '*';
 }
 
-/** gigant フラグが 2x2 の大きな敵('B')か。phidm-v6 と PHIDM_NEO の phi.ed :O B の敵 */
+/** gigant フラグが大きな敵か。'B' は 2x2 (phidm-v6 と PHIDM_NEO の phi.ed :O B)、'Q' は 4x4 (phidm-v6 の :O B4) */
 export function isBig(gigant: string | undefined): boolean {
-  return gigant === 'B';
+  return gigant === 'B' || gigant === 'Q';
+}
+
+/** 大きな敵の一辺のマス数。普通は 1 */
+export function bigSide(gigant: string | undefined): number {
+  return gigant === 'Q' ? 4 : gigant === 'B' ? 2 : 1;
 }
 
 /**
- * キャラが塞ぐ盤面のマス。普通は立っているマス、2x2 の大きな敵('B')は 4 マス。
+ * キャラが塞ぐ盤面のマス。普通は立っているマス、2x2 の大きな敵('B')は 4 マス、4x4 ('Q') は 16 マス。
  * サーバは大きな敵を基準マス(地図の北西の角)に 1 行だけ送り、体は地図の東・南・南東に広がる。
  * 回転マップでは、盤面の上が向き dir(0 北、2 東、4 南、6 西。#v6 M・#m57 の向き)なので、その分回す
  */
 export function charCells(c: { x: number; y: number; gigant?: string }, dir = 0): { x: number; y: number }[] {
   if (!isBig(c.gigant)) return [{ x: c.x, y: c.y }];
-  return [[0, 0], [1, 0], [0, 1], [1, 1]].map(([ex, ey]) => {
+  const side = bigSide(c.gigant);
+  const offs = Array.from({ length: side * side }, (_, i) => [i % side, Math.floor(i / side)]);
+  return offs.map(([ex, ey]) => {
     let [x, y] = [ex, ey];
     // 地図で東を向くと、地図の東が盤面の上、地図の南が盤面の右になる。向きの 1/4 回転ごとに (x, y) → (y, -x)
     for (let i = 0; i < ((dir >> 1) & 3); i++) [x, y] = [y, -x];

@@ -155,6 +155,11 @@ pub enum Event {
         #[serde(skip_serializing_if = "Option::is_none")]
         wait: Option<u32>,
     },
+    /// `#v6 F` 〜 `#v6 F .`。場の呪文 (phi_dm の docs/dev/field-magic.md) の、視界の中のマス。
+    /// 届く度に前の場を全部置き換える (`#v6 F .` だけなら場は無い)
+    Fields {
+        cells: Vec<FieldCell>,
+    },
     /// `#v6 S` 〜 `#v6 S .`。覚えている呪文を cast の番号の順に(phi_dm の docs/dev/protocol-v6.md の「呪文・持ち物・カバン」)
     Spells {
         spells: Vec<Spell>,
@@ -695,6 +700,15 @@ fn is_false(b: &bool) -> bool {
     !*b
 }
 
+/// 場の呪文の 1 マス。warn は予兆 (まだ当たらない)、element は属性の語 (fire など。none は None)
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct FieldCell {
+    pub at: Pos,
+    pub warn: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub element: Option<String>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Pos {
     pub x: i64,
@@ -905,6 +919,8 @@ pub struct Parser {
     spells: Vec<Spell>,
     /// `#v6 Z` で届いた技。`#v6 Z .` で Skills にする
     skills: Vec<Skill>,
+    /// `#v6 F` で届いた場のマス。`#v6 F .` で Fields にする
+    fields: Vec<FieldCell>,
     /// `#v6 M` の幅と高さと、届いた `#v6 R` の行(行番号の位置)。`#v6 .` で全部揃っていれば地図にする
     v6_size: (u8, u8),
     v6_rows: Vec<Option<Vec<Cell>>>,
@@ -1406,6 +1422,26 @@ impl Parser {
         }
         if let Some(rest) = text.strip_prefix("#v6 H ") {
             return parse_char_hp(rest).into_iter().collect();
+        }
+        if let Some(rest) = text.strip_prefix("#v6 F ") {
+            // `#v6 F 列 行 段階 属性`。段階は w (予兆) か a (効いている)
+            if rest.trim() == "." {
+                return vec![Event::Fields {
+                    cells: std::mem::take(&mut self.fields),
+                }];
+            }
+            let f: Vec<&str> = rest.split_whitespace().collect();
+            if let [x, y, ph, el, ..] = f[..]
+                && let (Ok(x), Ok(y)) = (x.parse(), y.parse())
+                && self.fields.len() < MAX_MAP_CHARS
+            {
+                self.fields.push(FieldCell {
+                    at: Pos { x, y },
+                    warn: ph == "w",
+                    element: (el != "none" && el != "-").then(|| el.to_string()),
+                });
+            }
+            return Vec::new();
         }
         if let Some(rest) = text.strip_prefix("#v6 E ") {
             return parse_effect(rest).into_iter().collect();
@@ -2399,6 +2435,19 @@ mod tests {
         );
         // 受けた側が読めなければ捨てる
         assert_eq!(p.feed(b"#v6 E hit 01 01 -- --"), vec![]);
+        // 場の呪文 (#v6 F)。予兆と効いているマスを貯め、`#v6 F .` でまとめて置き換える
+        assert!(p.feed(b"#v6 F 03 04 w fire").is_empty());
+        assert!(p.feed(b"#v6 F 03 05 a none").is_empty());
+        assert_eq!(
+            p.feed(b"#v6 F ."),
+            vec![Event::Fields {
+                cells: vec![
+                    FieldCell { at: Pos { x: 3, y: 4 }, warn: true, element: Some("fire".into()) },
+                    FieldCell { at: Pos { x: 3, y: 5 }, warn: false, element: None },
+                ]
+            }]
+        );
+        assert_eq!(p.feed(b"#v6 F ."), vec![Event::Fields { cells: vec![] }], "場が無くなった");
         assert!(p.feed(b"#v6 S 1\tef=1\tfn=6\tname=Fire ball").is_empty());
         assert!(p.feed(b"#v6 S 2\tef=9\tfn=0\tname=/*color=cyan*/Cure/*.*/").is_empty());
         let evs = p.feed(b"#v6 S .");

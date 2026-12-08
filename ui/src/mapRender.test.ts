@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addWalk, arrangeRow, cellHash, charCells, isBig, drawRange, grassJitter, itemDrawRect, selfPos, SLIDE_DELAY_MS, SLIDE_MIN_MS, slideStep, timedWalk, treeJitter, viewArea, viewFor, walkAt, walkDelay } from "./mapRender.ts";
+import { addWalk, arrangeRow, bigSide, cellHash, charCells, isBig, drawRange, grassJitter, itemDrawRect, selfPos, SLIDE_DELAY_MS, SLIDE_MIN_MS, slideStep, timedWalk, treeJitter, viewArea, viewFor, walkAt, walkDelay } from "./mapRender.ts";
 
 test("アイテムは Philly と同じく床の上端の8px上に描く(#41)", () => {
   const r = itemDrawRect(1, " ".charCodeAt(0), 32, 64);
@@ -150,4 +150,19 @@ test("2x2 の大きな敵の体は、地図の東・南・南東。回転マッ�
   assert.deepEqual(charCells({ x: 1, y: 2, gigant: "*" }), [{ x: 1, y: 2 }]);
   assert.equal(isBig("B"), true);
   assert.equal(isBig("*"), false);
+});
+
+test("4x4 の大きな敵 ('Q'、phidm-v6 の :O B4) の体は、基準マスから東と南へ 4 マスずつ", () => {
+  const big = { x: 5, y: 5, gigant: "Q" };
+  const cells = charCells(big).map((p) => `${p.x},${p.y}`);
+  assert.equal(cells.length, 16);
+  assert.ok(cells.includes("5,5") && cells.includes("8,8") && !cells.includes("9,5"));
+  // 東を向くと、地図の南が盤面の右に回る
+  const east = charCells(big, 2);
+  assert.deepEqual([Math.min(...east.map((p) => p.x)), Math.max(...east.map((p) => p.x))], [5, 8]);
+  assert.deepEqual([Math.min(...east.map((p) => p.y)), Math.max(...east.map((p) => p.y))], [2, 5]);
+  assert.equal(isBig("Q"), true);
+  assert.equal(bigSide("Q"), 4);
+  assert.equal(bigSide("B"), 2);
+  assert.equal(bigSide("#"), 1);
 });
