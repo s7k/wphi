@@ -33,8 +33,6 @@
   "mapZoomM57": 0,
   "smoothMove": true,
   "smoothWeight": 0,
-  "singleWindow": false,
-  "modern": true,
   "mapVariety": true,
   "mapEffects": true,
   "autoConnect": true,

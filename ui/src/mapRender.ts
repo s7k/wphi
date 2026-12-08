@@ -523,15 +523,7 @@ export function buildWaterGrid(cells: ReadonlyArray<MapCell>, width: number, hei
 /** '?'(見えない所)のチップ */
 export const UNKNOWN = '?'.charCodeAt(0);
 
-/**
- * 地図の欄の長さ(px)に入るマス数を、奇数に切り下げた物。v6 で要求する視界の幅か高さ(3〜99)
- */
-export function viewFor(px: number, cell: number): number {
-  const n = Math.floor(px / cell);
-  return Math.max(3, Math.min(99, n % 2 ? n : n - 1));
-}
-
-/** 窓を覆うマス数。viewFor と違い、奇数へ切り上げる(はみ出す分は窓の外。モダンで地図の周りを空けない為) */
+/** 窓を覆うマス数。v6 で要求する視界の幅か高さ(3〜99)。奇数へ切り上げ、はみ出す分は窓の外に置く(地図の周りを空けない為) */
 export function viewCover(px: number, cell: number): number {
   const n = Math.ceil(px / cell);
   return Math.max(3, Math.min(99, n % 2 ? n : n + 1));

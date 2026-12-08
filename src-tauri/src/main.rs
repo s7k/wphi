@@ -180,7 +180,7 @@ mod tests {
     #[test]
     fn stays_in_app() {
         let ok = |s: &str| super::is_app_url(&tauri::Url::parse(s).unwrap());
-        assert!(ok("tauri://localhost/map.html"));
+        assert!(ok("tauri://localhost/eagleeye.html"));
         assert!(ok("http://tauri.localhost/"));
         assert!(ok("http://localhost:5173/"));
         assert!(!ok("https://evil.example/"));
@@ -617,14 +617,14 @@ fn force_disconnect(session: u32, sessions: State<'_, Sessions>) {
     }
 }
 
-/// main 窓を最小化したら、見えている map 窓と EagleEye も最小化し、main 窓を戻したら一緒に戻す。
+/// main 窓を最小化したら、見えている EagleEye も最小化し、main 窓を戻したら一緒に戻す。
 /// 戻すのは一緒に最小化した窓だけ(先に自分で最小化していた窓や、隠していた窓は戻さない)
 fn follow_minimize(main: &tauri::Window) {
     static FOLLOWED: Mutex<Vec<String>> = Mutex::new(Vec::new());
     let Ok(minimized) = main.is_minimized() else { return };
     let mut followed = FOLLOWED.lock().unwrap_or_else(|e| e.into_inner());
     if minimized && followed.is_empty() {
-        for label in ["map", "eagleeye"] {
+        for label in ["eagleeye"] {
             let Some(w) = main.app_handle().get_webview_window(label) else {
                 continue;
             };
@@ -690,29 +690,6 @@ fn select_menu(app: &tauri::AppHandle, id: &str) {
     use tauri::Emitter;
     if id == "exit" {
         exit_app(app);
-        return;
-    }
-    if menu::experiment(&mut settings::Settings::default(), id).is_some()
-        || menu::set_layout(&mut settings::Settings::default(), id)
-    {
-        let saved = settings_path(app).and_then(|p| {
-            jsonfile::update(&p, |s: &mut settings::Settings| {
-                if let Some(v) = menu::experiment(s, id) {
-                    *v = !*v;
-                }
-                menu::set_layout(s, id);
-                Ok(s.clone())
-            })
-        });
-        match saved {
-            Ok(s) => {
-                if let Some(menu) = main_menu(app) {
-                    menu::set_layout_checks(&menu, &s);
-                }
-                let _ = app.emit(menu::EXPERIMENT_EVENT, s);
-            }
-            Err(e) => eprintln!("設定を保存出来ません: {e}"),
-        }
         return;
     }
     let _ = app.emit_to("main", menu::MENU_EVENT, id.to_string());
@@ -833,7 +810,6 @@ fn save_screenshot(app: tauri::AppHandle, label: String, kind: String, png: Vec<
 fn reset_windows(app: tauri::AppHandle) {
     for (label, w, h) in [
         ("main", 800.0, 600.0),
-        ("map", 437.0, 481.0),
         // v6 の 65x49 が 1マス 16px で収まる大きさ
         ("eagleeye", 1040.0, 784.0),
     ] {
@@ -885,10 +861,7 @@ fn main() {
             app.manage(Mutex::new(Arc::new(load_assets(app.handle())?)));
             app.manage(Mutex::new(Arc::new(load_sounds(app.handle()))));
             // メニューバーは main 窓だけに付ける
-            let settings = settings_path(app.handle())
-                .map(|p| settings::Settings::load(&p))
-                .unwrap_or_default();
-            let bar = menu::build(app.handle(), &settings)?;
+            let bar = menu::build(app.handle())?;
             // macOS は窓ごとのメニューを出さないので、アプリのメニューにする(どの窓が前でも出る)
             #[cfg(target_os = "macos")]
             app.set_menu(bar)?;

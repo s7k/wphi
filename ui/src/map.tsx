@@ -1,25 +1,21 @@
-// map 窓(Philly の MapForm)。アクティブなタブのマップとステータスを表示する。
-// 状態は main 窓から MAP_STATE_EVENT で届く。窓の起動は mapMain.tsx。
-// 「マップをログと同じ窓に出す」の時は、main 窓が embedded で中に置く。届くイベントの to で、どちらに宛てた物かを見分ける。
-//
-// 配置は MapForm.dfm に合わせた。マップ(等倍で中央)、右に方角とキャラ名の一覧(ImageMapSide)、
-// 下にステータス(ImageStatus)、一番下に状態異常のステータスバー。
+// 地図(Philly の MapForm)。main 窓いっぱいにアクティブなタブの地図を描き、左上に HUD を重ねる。
+// 状態は App.tsx から MAP_STATE_EVENT で届く。
 import { invoke } from "@tauri-apps/api/core";
-import { emitTo, listen } from "@tauri-apps/api/event";
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { listen } from "@tauri-apps/api/event";
+import { on, post } from "./bus.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { assetUrl } from "./asset";
 import { drawMap, type ImageRefs } from "./drawMap";
 import { trace } from "./trace.ts";
-import { isNorthFix, KEY_EVENT, MOUSE_EVENT, RELEASE_ALL, sendLine, sendLines, type ForwardedKey, type ForwardedMouse } from "./keyInput";
+import { isNorthFix, MOUSE_EVENT, sendLine, sendLines, type ForwardedMouse } from "./keyInput";
 import { predictedMap } from "./predict.ts";
 import { mouseDir, northFixTurn } from "./mouseDir.ts";
-import { addWalk, CHIP_SIZE, FLOOR_ITEMS_URL, MAP_TOP, selfPos, SLIDE_DELAY_MS, slideStep, timedWalk, viewArea, viewCover, viewFor, walkAt, walkDelay, type WalkSample } from "./mapRender";
+import { addWalk, CHIP_SIZE, FLOOR_ITEMS_URL, MAP_TOP, selfPos, SLIDE_DELAY_MS, slideStep, timedWalk, viewArea, viewCover, walkAt, walkDelay, type WalkSample } from "./mapRender";
 import { clampZoom, EXPERIMENT_EVENT, type Settings } from "./settings";
-import { MAP_HIDDEN_EVENT, MAP_LIST_EVENT, MAP_STATE_EVENT, PARTY_FOLLOW_EVENT, CHAR_ACTION_EVENT, type CharAction, PARTY_OPEN_EVENT, type CondEvent, type MapChar, type MapListAction, type MapState, type StatusEvent } from "./protocol";
+import { MAP_STATE_EVENT, PARTY_FOLLOW_EVENT, CHAR_ACTION_EVENT, type CharAction, PARTY_OPEN_EVENT, type CondEvent, type MapChar, type MapState, type StatusEvent } from "./protocol";
 import { setRecolors } from "./recolor.ts";
-import { BuffBadges, CondBadges, Compass, StatusPanel } from "./StatusPanel";
-import { hideOnClose, useImages, useScreenshot } from "./windowUtil";
+import { BuffBadges, CondBadges } from "./StatusPanel";
+import { useImages, useScreenshot } from "./windowUtil";
 import { glideMoves, GLIDE_MS } from "./glide.ts";
 import { findChar, MAP_POP_EVENT, type Fx, type Pop, type PopKind } from "./mapPop.ts";
 import { parseSkillFx } from "./skills.ts";
@@ -73,9 +69,6 @@ const AMOUNT_CLASS: Partial<Record<PopKind, string>> = {
   debuff: "debuff",
 };
 
-/** MAP_STATE_EVENT などの宛先。main 窓の中に置いた地図なら "main" */
-export type MapPlace = "map" | "main";
-
 /** スムーズ移動で、地図の周りに余分に描くマス数。見せる位置の遅れ(mapRender.ts の walkDelay)は2マスまで */
 const SLIDE_MARGIN = 2;
 
@@ -86,26 +79,20 @@ const BUMP_MS = 120;
 /** v6 で求められるマス数の上限。行番号と座標が 10 進 2 桁の為(phi_dm の docs/dev/protocol-v6.md)。外周の2マスを含む */
 const V6_MAX = 99;
 
-/** embedded は main 窓の中に置く時。modern はその中で窓いっぱいに描き、名前の欄とステータスの代わりに HUD を重ねる */
-export function MapView(props: { embedded?: boolean; modern?: boolean }) {
-  const place: MapPlace = props.embedded ? "main" : "map";
+export function MapView() {
   const [state, setState] = useState<MapState | null>(null);
   const [frame, setFrame] = useState(0);
   const [loaded, setLoaded] = useState(0);
   const image = useImages(() => setLoaded((n) => n + 1));
   const mapCanvas = useRef<HTMLCanvasElement>(null);
-  useScreenshot("map", mapCanvas, place);
+  useScreenshot("map", mapCanvas);
   // マップの欄。v6 の視界の大きさはこの枠の大きさで決める(canvas の大きさは視界で変わるので測らない)
   const mapArea = useRef<HTMLDivElement>(null);
   // HP・MP の減った分を出す為の、1つ前の #status(Philly の OldStatus)
   const prevStatus = useRef<{ session?: number; now?: StatusEvent; old?: StatusEvent }>({});
 
   useEffect(() => {
-    // 隠している間は main 窓が送らない(#75)
-    if (!props.embedded) hideOnClose(() => emitTo("main", MAP_HIDDEN_EVENT).catch(console.error));
-    const unlisten = listen<MapState & { to?: MapPlace }>(MAP_STATE_EVENT, (e) => {
-      const s = e.payload;
-      if ((s.to ?? "map") !== place) return;
+    const unlisten = on<MapState>(MAP_STATE_EVENT, (s) => {
       trace("map recv");
       const p = prevStatus.current;
       // イベントのたびに別のオブジェクトで届くので、中身で比べる。#status が届くたびに1つ前の値になる。
@@ -117,41 +104,13 @@ export function MapView(props: { embedded?: boolean; modern?: boolean }) {
       setRecolors(s.recolors);
       setState(s);
     });
-    // 開いた直後の状態を main 窓に求める
-    unlisten.then(() => emitTo("main", "phi-map-ready", place));
+    // 開いた直後の状態を App に求める
+    post("phi-map-ready");
     // 窓を隠している間は描き直さない (#123)
     const timer = setInterval(() => document.hidden || setFrame((f) => f ^ 1), ANIMATION_MS);
     return () => {
-      unlisten.then((f) => f());
+      unlisten();
       clearInterval(timer);
-    };
-  }, []);
-
-  // マップ窓で押したキーは main 窓へ送り、そこで操作にする(Philly も FormMap のキーを KeyDown に回す)
-  useEffect(() => {
-    // main 窓の中なら、キーは main 窓がそのまま受ける
-    if (props.embedded) return;
-    const forward = (k: ForwardedKey) => emitTo("main", KEY_EVENT, k).catch(console.error);
-    const onKey = (e: KeyboardEvent) => {
-      if (e.isComposing) return;
-      // Tab や Space でマップ窓の中が動かないようにする
-      e.preventDefault();
-      const { code, shiftKey, ctrlKey, altKey, metaKey, repeat } = e;
-      // keyup も送る。スムーズ移動は、離した知らせで歩くのをやめる(ui/src/walker.ts)
-      const type = e.type === "keyup" ? "keyup" : "keydown";
-      trace(`map ${type} ${code}${repeat ? " repeat" : ""}`);
-      forward({ type, code, shiftKey, ctrlKey, altKey, metaKey, repeat });
-    };
-    // フォーカスが外れると keyup が届かないので、全部離したとみなす
-    const onBlur = () =>
-      forward({ type: "keyup", code: RELEASE_ALL, shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, repeat: false });
-    document.addEventListener("keydown", onKey);
-    document.addEventListener("keyup", onKey);
-    window.addEventListener("blur", onBlur);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.removeEventListener("keyup", onKey);
-      window.removeEventListener("blur", onBlur);
     };
   }, []);
 
@@ -188,12 +147,11 @@ export function MapView(props: { embedded?: boolean; modern?: boolean }) {
   const lastFx = useRef<{ at: { x: number; y: number }; name: string; t: number } | null>(null);
   useEffect(() => {
     let id = 0;
-    const unlisten = listen<{ pops: Pop[]; fx?: Fx[]; to: MapPlace }>(MAP_POP_EVENT, (e) => {
-      if (e.payload.to !== place) return;
+    const unlisten = on<{ pops: Pop[]; fx?: Fx[] }>(MAP_POP_EVENT, (payload) => {
       const { chars, me, view } = popCharsRef.current;
       const now = performance.now();
       const local = (p: { x: number; y: number }) => ({ x: p.x - view.x, y: p.y - view.y });
-      const fx = (e.payload.fx ?? []).map((f) => ({ ...f, from: f.from && local(f.from), at: local(f.at), id: ++id }));
+      const fx = (payload.fx ?? []).map((f) => ({ ...f, from: f.from && local(f.from), at: local(f.at), id: ++id }));
       for (const f of fx) {
         fxServer.current = true;
         const c = chars.find((c) => c.x === f.at.x && c.y === f.at.y);
@@ -203,7 +161,7 @@ export function MapView(props: { embedded?: boolean; modern?: boolean }) {
       }
       if (fx.length) setFxs((fs) => [...fs, ...fx]);
       const hit = lastFx.current && now - lastFx.current.t < FX_PIN_MS ? lastFx.current : null;
-      const added = e.payload.pops.flatMap((p) => {
+      const added = payload.pops.flatMap((p) => {
         if (hit && p.kind !== "talk" && p.name === hit.name) return [{ ...p, id: ++id, at: hit.at }];
         if (p.kind !== "dead") return [{ ...p, id: ++id }];
         const c = findChar(chars, p.name, me);
@@ -216,7 +174,7 @@ export function MapView(props: { embedded?: boolean; modern?: boolean }) {
         setTimeout(() => setPops((ps) => ps.filter((q) => q.id !== p.id)), p.kind === "talk" ? TALK_MS : AMOUNT_MS);
     });
     return () => {
-      unlisten.then((f) => f());
+      unlisten();
     };
   }, []);
   const [smooth, setSmooth] = useState(false);
@@ -227,33 +185,29 @@ export function MapView(props: { embedded?: boolean; modern?: boolean }) {
   // 拡大率の設定。v6 の地図と、v6 でない 7x7 の地図(v5y など)で別に持つ
   const [zooms, setZooms] = useState({ v6: 1, m57: 1 });
   const zoomSetting = map?.v6 ? zooms.v6 : zooms.m57;
-  // 地図を出しているのがこの窓か。もう一方の窓(隠した map 窓など)の大きさで視界を要求しない
-  const [shown, setShown] = useState(false);
   const northFix = isNorthFix(map);
   // 拡大率は画面の実際のピクセル(devicePixelRatio)で整数倍に限る(設定は 100・200・300%)。半端な倍率ではドットの幅が揃わず、
   // 名前の文字が崩れる。モダンは窓を覆うマス数を求め、それが v6 の上限(V6_MAX)を超える時だけ倍率を上げる
   const dpr = window.devicePixelRatio || 1;
   let zoomDev = Math.max(1, Math.round(dpr * zoomSetting));
-  if (props.modern)
-    while (Math.max(viewCover(area.w, (CHIP_SIZE * zoomDev) / dpr), viewCover(area.h, (CHIP_SIZE * zoomDev) / dpr)) + 2 > V6_MAX)
+  while (Math.max(viewCover(area.w, (CHIP_SIZE * zoomDev) / dpr), viewCover(area.h, (CHIP_SIZE * zoomDev) / dpr)) + 2 > V6_MAX)
       zoomDev++;
   const zoom = zoomDev / dpr;
   // 画面のピクセルの境目に揃える
   const snap = (v: number) => Math.floor(v * dpr) / dpr;
-  const count = props.modern ? viewCover : viewFor;
   // v6 の視界(docs/05-protocol-v6.md の 4.1)。欄に入るマス数を奇数に切り下げる。回転は正方形
   const cell = CHIP_SIZE * zoom;
-  const viewW = count(area.w, cell);
-  const viewH = count(area.h - MAP_TOP * zoom, cell);
+  const viewW = viewCover(area.w, cell);
+  const viewH = viewCover(area.h - MAP_TOP * zoom, cell);
   useEffect(() => {
-    if (!shown || area.w === 0 || area.h === 0) return;
+    if (area.w === 0 || area.h === 0) return;
     // 窓の端を引きずっている間は送らず、最後に変わってから 300ms 後に送る
     const t = setTimeout(() => invoke("set_map_view", { width: viewW, height: viewH }).catch(console.error), 300);
     return () => clearTimeout(t);
-  }, [shown, viewW, viewH]);
+  }, [viewW, viewH]);
   // MapState は status などが変わっただけでも新しいオブジェクトで届くので、マップは番号で比べる (#216)
   const mapKey = `${state?.session}:${state?.mapSeq}:${pred?.dx ?? 0}:${pred?.dy ?? 0}`;
-  const square = props.modern ? Math.max(viewW, viewH) : Math.min(viewW, viewH);
+  const square = Math.max(viewW, viewH);
   const view = northFix ? { w: viewW, h: viewH } : { w: square, h: square };
   // 盤面は届いた地図のまま描き、窓には view の範囲を見せる(v6 は外周1マスが窓の外)
   const board = useMemo(
@@ -275,8 +229,7 @@ export function MapView(props: { embedded?: boolean; modern?: boolean }) {
   const mouseDown = useRef(false);
   const [follow, setFollow] = useState(false);
   const pointer = useRef<{ x: number; y: number; shiftOrCtrl: boolean } | null>(null);
-  const sendList = (a: MapListAction) => emitTo("main", MAP_LIST_EVENT, a).catch(console.error);
-  const sendMouse = (m: ForwardedMouse) => emitTo("main", MOUSE_EVENT, m).catch(console.error);
+  const sendMouse = (m: ForwardedMouse) => post(MOUSE_EVENT, m);
   /** stillOnSelf は、自キャラのマスの上では null を返す(追尾移動で止まる所) */
   const dirAtPoint = (clientX: number, clientY: number, shiftOrCtrl: boolean, stillOnSelf = false) => {
     // canvas の座標に戻す。マップは上の余白(MAP_TOP)の下から描いている。
@@ -407,9 +360,6 @@ export function MapView(props: { embedded?: boolean; modern?: boolean }) {
   // タイトル(MakeMap.cpp の DrawDirectionAnime)
   const areaName = state?.area ? `${state.area} （${state.world ?? ""}）` : "マップ";
   const title = (northFix ? "" : (DIRECTION_TITLE[direction] ?? "")) + areaName;
-  useEffect(() => {
-    if (!props.embedded) getCurrentWindow().setTitle(title).catch(console.error);
-  }, [title]);
 
   // スムーズ移動: 自分が進んだ時に、地図を前の位置から滑らかにずらす(設定の画面で切り替える)。北固定の時だけ
   useEffect(() => {
@@ -417,7 +367,6 @@ export function MapView(props: { embedded?: boolean; modern?: boolean }) {
       setSmooth(s.smoothMove);
       setHud(s.hudStats ?? ["hp", "mp"]);
       setVariety(s.mapVariety);
-      setShown(s.singleWindow || s.modern ? !!props.embedded && !!s.modern === !!props.modern : !props.embedded);
       setZooms({ v6: clampZoom(s.mapZoom) / 100, m57: clampZoom(s.mapZoomM57 || s.mapZoom) / 100 });
     };
     invoke<Settings>("get_settings").then(apply).catch(console.error);
@@ -816,19 +765,9 @@ export function MapView(props: { embedded?: boolean; modern?: boolean }) {
       })
     : [];
 
-  // 名前の一覧は上の行から順に並べる(CharacterNameList.cpp の SetNameList)
-  const names = chars
-    .map((c, i) => ({ c, i }))
-    .sort((a, b) => a.c.y - b.c.y || a.i - b.i)
-    .map(({ c }) => stripTags(c.name))
-    .filter((n) => n);
   return (
-    <div className={props.modern ? "map-window modern" : "map-window"}>
-      {/* main 窓の中では窓のタイトルに出せないので、地図の上に出す */}
-      {props.embedded && !props.modern && <div className="map-title">{title}</div>}
-      {props.modern && (
-        <ModernHud title={title} now={prevStatus.current.now} cond={state?.cond} buffs={state?.buffs} dir={direction} northFix={northFix} show={hud} />
-      )}
+    <div className="map-window">
+      <ModernHud title={title} now={prevStatus.current.now} cond={state?.cond} buffs={state?.buffs} dir={direction} northFix={northFix} show={hud} />
       <div className="map-row">
         <div className="map-area" ref={mapArea}>
           <canvas
@@ -882,7 +821,7 @@ export function MapView(props: { embedded?: boolean; modern?: boolean }) {
                 <button
                   type="button"
                   onClick={() => {
-                    emitTo("main", PARTY_OPEN_EVENT).catch(console.error);
+                    post(PARTY_OPEN_EVENT);
                     setCharMenu(null);
                   }}
                 >
@@ -893,7 +832,7 @@ export function MapView(props: { embedded?: boolean; modern?: boolean }) {
                 <button
                   type="button"
                   onClick={() => {
-                    emitTo("main", PARTY_FOLLOW_EVENT, charMenu.name).catch(console.error);
+                    post(PARTY_FOLLOW_EVENT, charMenu.name);
                     setCharMenu(null);
                   }}
                 >
@@ -916,7 +855,7 @@ export function MapView(props: { embedded?: boolean; modern?: boolean }) {
                   type="button"
                   onClick={() => {
                     const a: CharAction = { action, name: charMenu.name, turn: charMenu.turn, id: charMenu.id };
-                    emitTo("main", CHAR_ACTION_EVENT, a).catch(console.error);
+                    post(CHAR_ACTION_EVENT, a);
                     setCharMenu(null);
                   }}
                 >
@@ -927,47 +866,7 @@ export function MapView(props: { embedded?: boolean; modern?: boolean }) {
           )}
           {follow && <div className="map-follow">追尾移動中(中クリックか左クリックで止める)</div>}
         </div>
-        {!props.modern && (
-        <div className="map-side">
-          <Compass dir={direction} northFix={northFix} />
-          {/* リスト表示中は名前の代わりにリストを出す(Philly.ini の ListInMap=on)。
-              左クリックでその行を選び、右クリックでチェックを切り替える。行の外の右クリックはチェックした行を送る */}
-          <ul
-            className={state?.list ? "name-list list" : "name-list"}
-            onContextMenu={(e) => {
-              e.preventDefault();
-              if (state?.list && e.target === e.currentTarget) sendList({ type: "send" });
-            }}
-          >
-            {(state?.list ? state.list.map(stripTags) : names).map((n, i) => (
-              <li
-                key={i}
-                title={n}
-                className={state?.listChecked?.[i] ? "checked" : undefined}
-                onClick={state?.list ? () => sendList({ type: "pick", index: i }) : undefined}
-                onContextMenu={state?.list ? () => sendList({ type: "toggle", index: i }) : undefined}
-              >
-                {n}
-              </li>
-            ))}
-          </ul>
-        </div>
-        )}
       </div>
-      {!props.modern && (
-      <>
-      <StatusPanel
-        session={state?.session ?? -1}
-        now={prevStatus.current.now}
-        old={prevStatus.current.old}
-        cond={state?.cond}
-      />
-      <div className="map-status-bar">
-        <CondBadges cond={state?.cond} />
-        <BuffBadges buffs={state?.buffs} />
-      </div>
-      </>
-      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createAutoAttack, type AutoDeps } from "./autoAttack.ts";
+import { attackWaiting, createAutoAttack, type AutoDeps } from "./autoAttack.ts";
 import { DEFAULT_SETTINGS } from "./settings.ts";
 import type { MapChar, MapEvent, MapState } from "./protocol";
 
@@ -53,4 +53,13 @@ test("自動攻撃で隣の対象が消えたら、倒したとみなしてそ�
   now += 500;
   auto.tick(1);
   assert.equal(sent.at(-1), "#ex-inv pick");
+});
+
+test("#attack の後に #end-at が来なくても、#v6 W の待ちが明けて少し経てば攻撃の待ちを抜ける (ヒールで止まった)", () => {
+  const s = { mode: { attack: true, magic: false, list: false, more: false }, attackWait: { at: 10_000, ms: 1000 } } as unknown as MapState;
+  assert.equal(attackWaiting(s, 10_500), true);
+  assert.equal(attackWaiting(s, 13_000), false);
+  // #v6 W の無いサーバは #end-at を待つ
+  assert.equal(attackWaiting({ ...s, attackWait: undefined }, 99_999), true);
+  assert.equal(attackWaiting({ ...s, mode: { ...s.mode!, attack: false } }, 10_500), false);
 });

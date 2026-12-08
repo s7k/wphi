@@ -139,7 +139,17 @@ export type UiEvent =
   /** #ex-inv。インベントリ(預かり所)の中身。名前の順で、取り出す番号は 1 から */
   | { type: "bag"; items: ItemInfo[] }
   /** #ex-inv no。出し入れ出来なかった理由 */
-  | { type: "bagRefused"; reason: string };
+  | { type: "bagRefused"; reason: string }
+  /** #ex-act。世界 (phi.cls の ACTS) がカバンの画面に出すボタン。押すと `act 名前` を送る */
+  | { type: "acts"; acts: Act[] };
+
+/** カバンの画面のボタン 1 つ (#ex-act) */
+export type Act = {
+  /** `act` の後ろに付けて送る名前 */
+  name: string;
+  /** ボタンの文字 */
+  label: string;
+};
 
 /** 仲間 1 人(phi_dm の docs/dev/protocol-v6.md の「仲間の一覧」。Party eye の情報に HP・MP・状態異常を足した物) */
 export type PartyMember = {
@@ -161,11 +171,11 @@ export type PartyMember = {
   cond: Omit<CondEvent, "type">;
 };
 
-/** 地図の上の仲間を選んで、main 窓に仲間の一覧を開かせる。map 窓 → main 窓 */
+/** 地図の上の仲間を選んで、仲間の一覧を開かせる。map.tsx → App (bus.ts) */
 export const PARTY_OPEN_EVENT = "phi-party-open";
-/** map 窓で仲間を選び「ついて行く」を押した。payload は仲間の名前 */
+/** 地図で仲間を選び「ついて行く」を押した。payload は仲間の名前 (bus.ts) */
 export const PARTY_FOLLOW_EVENT = "phi-party-follow";
-/** 地図のキャラのメニューの、ささやく・お金を渡す (map.tsx → App。#192)。turn は相手の方を向く turn の向き */
+/** 地図のキャラのメニューの、ささやく・お金を渡す (map.tsx → App、bus.ts。#192)。turn は相手の方を向く turn の向き */
 export const CHAR_ACTION_EVENT = "phi-char-action";
 export type CharAction = { action: "priv" | "pay" | "talk" | "trade"; name: string; turn: string | null; id?: number };
 
@@ -276,20 +286,11 @@ export type MapState = {
   walk?: { x: number; y: number; epoch: number; at: number; ms: number; bump?: { dx: number; dy: number; at: number } };
 };
 
-/**
- * map 窓のリストの操作(Philly の MapForm.cpp ListBoxMouseUp)。map 窓 → main 窓。
- * pick はその行を選んで送る、toggle はその行のチェックを切り替える、send はチェックした行を送る
- */
-export const MAP_LIST_EVENT = "phi-map-list";
-export type MapListAction = { type: "pick"; index: number } | { type: "toggle"; index: number } | { type: "send" };
-
 /** 世界移動の確かめへの答え(src-tauri/src/session.rs)。サーバへは送らない */
 export const TRANSFER_YES = "#wphi-transfer yes";
 export const TRANSFER_NO = "#wphi-transfer no";
 
-/** Tauri のイベント名(main → map) */
+/** 地図の状態 (App → map.tsx、bus.ts) */
 export const MAP_STATE_EVENT = "phi-map-state";
-/** Tauri のイベント名(map → main)。閉じるボタンで隠した時 */
-export const MAP_HIDDEN_EVENT = "phi-map-hidden";
 /** Tauri のイベント名(main → eagleeye) */
 export const EAGLE_EYE_EVENT = "phi-eagleeye";

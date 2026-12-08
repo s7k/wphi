@@ -9,11 +9,9 @@ import "../../ui/src/style.css";
 
 const SERVER = "http://127.0.0.1:5180";
 const text = (path: string) => fetch(SERVER + path).then((r) => r.text());
-// ?modern でモダンの画面に、?smooth でスムーズ移動に、?plain で木と草の揺らぎ無しに、?hudall で左上のステータスを全部出す
+// ?smooth でスムーズ移動に、?plain で木と草の揺らぎ無しに、?hudall で左上のステータスを全部出す
 const settings = {
   ...DEFAULT_SETTINGS,
-  singleWindow: true,
-  modern: location.search.includes("modern"),
   smoothMove: location.search.includes("smooth"),
   mapVariety: !location.search.includes("plain"),
   hudStats: location.search.includes("hudall") ? HUD_STATS.map(([k]) => k) : DEFAULT_SETTINGS.hudStats,
@@ -62,8 +60,17 @@ mockIPC(
         return ["main"];
       case "plugin:app|version":
         return "9.9.9";
+      // コマンドパレットを撮る為の、メニューの一部 (本物は src-tauri/src/menu.rs)
       case "menu_model":
-        return [];
+        return [
+          { name: "操作", items: [{ id: "priv", text: "priv の画面", check: false }, { id: "loud", text: "大声(オン・オフ)", check: false }, { id: "log-follow", text: "ログを最下行に固定(オン・オフ)", check: false }] },
+          { name: "行動", items: [{ id: "bag-open", text: "カバンを開く (E)", check: false }, { id: "party-open", text: "パーティの一覧", check: false }, { id: "auto-attack", text: "自動攻撃を始める・止める (G)", check: false }] },
+          { name: "表示", items: [{ id: "map", text: "地図 (Shift+F5)", check: false }, { id: "map-turn", text: "回転の地図 (T)", check: true }] },
+          { name: "ツール", items: [{ id: "palette", text: "操作を名前で探す (Ctrl+K)", check: false }, { id: "open-config-dir", text: "設定フォルダを開く", check: false }] },
+        ];
+      case "menu_select":
+        await emit("phi-menu", args.id);
+        return null;
       case "set_map_view":
         (window as any).guideView = args;
         return null;

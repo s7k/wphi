@@ -1,5 +1,4 @@
 // 仲間の一覧の窓(#v6 P。phi_dm の docs/dev/protocol-v6.md の「仲間の一覧」)。Party eye と同じ情報を、届くたびに描き直す
-import { X } from "lucide-react";
 import type { PartyMember } from "./protocol";
 
 const COND: [keyof PartyMember["cond"], string, string][] = [
@@ -39,16 +38,9 @@ export function PartyPanel(props: {
   /** 仲間について行く (名前)、やめる (null) */
   onFollow?: (name: string | null) => void;
   onBye: () => void;
-  onClose: () => void;
 }) {
   return (
-    <div className="bag-panel party-panel" role="dialog" aria-label="パーティ">
-      <div className="sign-head">
-        <span>パーティ</span>
-        <button type="button" title="閉じる(Esc)" onClick={props.onClose}>
-          <X />
-        </button>
-      </div>
+    <div className="bag-panel party-panel">
       <div className="bag-body">
         {props.members.length === 0 && <div>パーティに入っていません。</div>}
         {props.members.map((m, i) => (
@@ -91,9 +83,9 @@ export function PartyPanel(props: {
 }
 
 /** 閉じている間に出す小さな一覧(自分を除く仲間の名前、HP と MP の細いバー、状態異常)。押すと窓を開く */
-export function PartyHud(props: { members: PartyMember[]; besidePriv: boolean; onOpen: () => void }) {
+export function PartyHud(props: { members: PartyMember[]; onOpen: () => void }) {
   return (
-    <button type="button" className={props.besidePriv ? "party-hud beside-priv" : "party-hud"} title="パーティ(押すと開く)" onClick={props.onOpen}>
+    <button type="button" className="party-hud" title="パーティ(押すと開く)" onClick={props.onOpen}>
       {props.members.slice(1).map((m) => (
         <div key={m.no} className="party-hud-row">
           <div className="party-name">

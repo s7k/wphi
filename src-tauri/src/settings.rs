@@ -55,10 +55,6 @@ pub struct Settings {
     /// スムーズ移動の歩き出しの重さ。-2 (軽い) 〜 0 (標準) 〜 2 (重い)。押し始めの1歩の長さを変え、押し続けると標準の速さに
     /// 戻す(ui/src/walker.ts の WEIGHTS)
     pub smooth_weight: i32,
-    /// マップの窓を使わず、main 窓のログの左にマップを出す(クラシック(1窓))。表示のメニューで切り替える(Philly に無い)
-    pub single_window: bool,
-    /// main 窓いっぱいにマップを出し、ログと入力欄を重ねる(モダン)。single_window より優先する。既定(Philly に無い)
-    pub modern: bool,
     /// 実験的: マップの木と草に、場所で決まる揺らぎを付ける(木のずれと、草の飾り)。表示のメニューで切り替える(Philly に無い)
     pub map_variety: bool,
     /// マップのキャラの上に、発言の吹き出しと HP・MP の増減を出す。表示のメニューで切り替える(Philly に無い)
@@ -104,8 +100,6 @@ impl Default for Settings {
             map_zoom_m57: 0,
             smooth_move: true,
             smooth_weight: 0,
-            single_window: false,
-            modern: true,
             map_variety: true,
             map_effects: true,
             auto_connect: true,

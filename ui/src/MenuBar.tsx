@@ -10,8 +10,8 @@ export type MenuModel = { name: string; items: { id: string; text: string; check
 /** macOS か。WKWebView は navigator.platform に MacIntel を返す */
 export const isMac = () => navigator.platform.startsWith("Mac");
 
-/** 「設定(&S)...」の (&S) と & を除く。窓の中のメニューはアクセスキーを持たない */
-export const menuLabel = (text: string) => text.replace(/\(&.\)/, "").replace("&", "");
+export { menuLabel } from "./palette.ts";
+import { menuLabel } from "./palette.ts";
 
 export function MenuBar(props: { checked: (id: string) => boolean; extra?: MenuModel | null }) {
   const [model, setModel] = useState<MenuModel[]>([]);

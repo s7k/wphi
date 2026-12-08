@@ -5,6 +5,13 @@
  * 游ゴシックは線が細く、メイリオは古く見えるので最後のフォールバックにする。英数字は Windows では Segoe UI
  */
 :root {
+  /* 暗い画面の色。地図を出している間の部品と、設定・確かめる窓で使う */
+  --surface: #141a20;
+  --surface-2: #1c242c;
+  --line: rgb(255 255 255 / 14%);
+  --line-strong: rgb(255 255 255 / 35%);
+  --text: #e8ecef;
+  --text-dim: rgb(255 255 255 / 65%);
   --ui-font: "Noto Sans JP", "Noto Sans CJK JP", "Segoe UI Variable Text", "Segoe UI", "BIZ UDPGothic", system-ui,
     "Yu Gothic UI", "Meiryo UI", "Meiryo", sans-serif;
 }
@@ -15,6 +22,36 @@ select,
 textarea {
   font: inherit;
 }
+
+/* ボタンと入力欄の既定。:where で詳細度を 0 にし、部品ごとのクラスの指定を優先する */
+:root {
+  color-scheme: dark;
+}
+
+:where(button, select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"])) {
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+}
+
+:where(button) {
+  padding: 2px 10px;
+  cursor: pointer;
+}
+
+:where(button:hover:not(:disabled)) {
+  background: #26303a;
+}
+
+:where(button:disabled) {
+  opacity: 0.5;
+  cursor: default;
+}
+
+:where(input, textarea):focus-visible {
+  outline: 1px solid rgb(255 255 255 / 55%);
+}
 html,
 body,
 #root {
@@ -23,8 +60,8 @@ body,
 }
 
 body {
-  background: #f0f0f0;
-  color: #000;
+  background: #101410;
+  color: var(--text);
   font: 13px var(--ui-font);
   font-feature-settings: "palt";
 }
@@ -44,19 +81,22 @@ body {
   display: flex;
   gap: 2px;
   padding: 2px 2px 0;
-  border-bottom: 1px solid #a0a0a0;
+  background: #1a1e1a;
+  border-bottom: 1px solid #000;
 }
 
 .tab {
   padding: 2px 10px;
-  border: 1px solid #a0a0a0;
+  border: 1px solid #000;
   border-bottom: none;
-  background: #e0e0e0;
+  background: #2c322c;
+  color: #ddd;
   font: inherit;
 }
 
 .tab.active {
-  background: #fff;
+  background: #4a544a;
+  color: #fff;
 }
 
 /* 切断したタブ (#132) */
@@ -67,7 +107,7 @@ body {
 
 /* 裏にいる間に発言か priv が届いたタブ */
 .tab.unread {
-  background: #ffd0d0;
+  background: #6a3434;
   font-weight: bold;
 }
 
@@ -101,7 +141,6 @@ body {
   position: relative;
   display: flex;
   flex-direction: column;
-  border-top: 1px solid #a0a0a0;
 }
 
 /* 入力欄の上に出す確認(大声の「すべて大声」) */
@@ -111,9 +150,11 @@ body {
   left: 8px;
   z-index: 10;
   padding: 8px 12px;
-  background: #fff;
-  border: 1px solid #808080;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 45%);
 }
 .confirm-dialog p {
   margin: 0 0 8px;
@@ -122,27 +163,6 @@ body {
   display: flex;
   gap: 6px;
   justify-content: flex-end;
-}
-
-.input-toolbar {
-  display: flex;
-  gap: 4px;
-  padding: 2px;
-}
-
-.toggle {
-  padding: 0 6px;
-  border: 1px outset #fff;
-  user-select: none;
-}
-
-.toggle input {
-  display: none;
-}
-
-.toggle.on {
-  border-style: inset;
-  background: #c0bcb4;
 }
 
 /* Philly の InputEdit。行の高さは Philly.ini の EditFontSize=14 に合わせる */
@@ -158,8 +178,9 @@ body {
 }
 
 .status-bar {
-  padding: 1px 4px;
-  border-top: 1px solid #a0a0a0;
+  padding: 1px 6px;
+  color: var(--text-dim);
+  border-top: 1px solid var(--line);
 }
 
 .tab-label,
@@ -208,7 +229,7 @@ body {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: #d4d0c8;
+  background: #101410;
 }
 
 .map-row {
@@ -230,16 +251,6 @@ body {
   position: relative;
   overflow: hidden;
   background: #404040;
-}
-
-/* main 窓の中に置いた地図の、地名(map 窓ならタイトルに出す物) */
-.map-title {
-  padding: 1px 6px;
-  font-size: 12px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  border-bottom: 1px solid #c0c0c0;
 }
 
 /* 位置は map.tsx が欄の大きさから整数で決める */
@@ -891,204 +902,6 @@ body {
   to { transform: translate(-50%, -160%); opacity: 0; }
 }
 
-/*
- * ImageMapSide。Philly は 70px だが、名前が読めるよう 150px にする。
- * 幅は中身に関係なく決めておく。中身(名前の一覧とリスト)に合わせて広げると、リストが出た時に
- * マップの欄が狭くなり、v6 の視界が変わってしまう。収まらない行は省略し、マウスを乗せると全体を出す
- */
-.map-side {
-  flex: none;
-  width: 150px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  padding: 2px 0 0 3px;
-}
-
-.compass {
-  border: 1px outset #fff;
-  padding: 1px;
-}
-
-/* 北固定の時は押し込んだボタンの見た目(MakeMap.cpp の DrawButtonFrameOn) */
-.compass.pressed {
-  border-style: inset;
-  background: #c0bcb4;
-}
-
-.compass text {
-  font: bold 9px var(--ui-font);
-  fill: #555;
-  text-anchor: middle;
-  dominant-baseline: central;
-}
-
-.compass .compass-n {
-  fill: #c00;
-}
-
-.name-list li {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.name-list {
-  flex: 1;
-  align-self: stretch;
-  min-height: 0;
-  margin: 0;
-  padding: 2px 4px;
-  list-style: none;
-  overflow-y: auto;
-  background: #fff;
-  border: 2px inset #fff;
-  font: bold 13px var(--ui-font);
-  line-height: 17px;
-  white-space: nowrap;
-}
-
-.name-list.list {
-  font-weight: normal;
-  font-size: 12px;
-  background: #fffbe0;
-}
-
-/* 下のステータス(ImageStatus。高さ 50px) */
-.status-panel {
-  display: flex;
-  align-items: stretch;
-  height: 50px;
-  gap: 2px;
-  padding: 0 2px;
-}
-
-.hpmp-labels {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-around;
-  width: 18px;
-  font: bold 13px var(--ui-font);
-}
-
-.label-hp {
-  color: #2040d0;
-}
-
-.label-mp {
-  color: #a020a0;
-}
-
-.bars {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-around;
-  min-width: 0;
-}
-
-.bar {
-  position: relative;
-  display: flex;
-  height: 15px;
-  border: 2px inset #fff;
-  /* 空き(HpMpBar.bmp の3列目) */
-  background: linear-gradient(#737271, #484747 25%, #030303 50%, #313030 75%, #737271);
-}
-
-.bar-fill.hp {
-  background: linear-gradient(#006e36, #0db35e 25%, #31d782 50%, #1dc36e 75%, #008341);
-}
-
-.bar-fill.mp {
-  background: linear-gradient(#0249fb, #039fe5 25%, #04dfd4 50%, #04bbde 75%, #0262f4);
-}
-
-/* 毒(HP)とパニック(MP) */
-.bar-fill.bad {
-  background: linear-gradient(#6b0589, #8d2290 25%, #721597 50%, #5a1997 75%, #55206a);
-}
-
-.bar-lost {
-  background: #f00;
-}
-
-.bar-text {
-  position: absolute;
-  inset: 0;
-  text-align: center;
-  font: bold 12px/15px var(--ui-font);
-  color: #fff;
-  text-shadow: -1px 0 #555, 1px 0 #555, 0 -1px #555, 0 1px #555;
-}
-
-/* Status.bmp の F・W・M・C・Gp と CHK(Status と書く)。地の teal はやめ、文字の色で見分ける。名前は略さずに出す */
-.fwmc {
-  display: grid;
-  grid-template-columns: auto 34px auto 34px;
-  grid-auto-rows: 1fr;
-  align-items: center;
-  gap: 1px 3px;
-  padding: 2px 4px;
-}
-
-.fwmc > span[class^="label-"] {
-  font: bold 12px var(--ui-font);
-  text-align: right;
-}
-
-.label-f {
-  color: #d03030;
-}
-
-.label-w {
-  color: #8040c0;
-}
-
-.label-m {
-  color: #20a040;
-}
-
-.label-c {
-  color: #2080d0;
-}
-
-.label-gp {
-  color: #b08000;
-}
-
-.status-value,
-.bar-text {
-  font-variant-numeric: tabular-nums;
-}
-
-.status-value {
-  background: #fff;
-  border: 1px solid #a0a0a0;
-  border-radius: 2px;
-  font: bold 11px/12px var(--ui-font);
-  text-align: right;
-  padding-right: 1px;
-  overflow: hidden;
-}
-
-.status-button {
-  /* Status は左の2列を使い、Gold を C の下(右の2列)に置く */
-  grid-column: 1 / span 2;
-  justify-self: start;
-  padding: 0 2px;
-  font: 10px/12px var(--ui-font);
-}
-
-.map-status-bar {
-  height: 22px;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 0 2px;
-  border-top: 1px solid #a0a0a0;
-}
-
 .cond-badge {
   width: 18px;
   height: 18px;
@@ -1122,9 +935,9 @@ body {
   background: #ff5050;
 }
 
-/* 入力欄の外にフォーカスがある時は Philly の移動モード(EditBackgroundDisableColor = clBtnFace) */
-.input-line:not(:focus) {
-  background: #d4d0c8;
+/* 入力欄の外にフォーカスがある時は Philly の移動モード(EditBackgroundDisableColor = clBtnFace)。暗い地で薄く見せる */
+.main .input-line:not(:focus) {
+  opacity: 0.6;
 }
 
 .phi-log:focus {
@@ -1151,9 +964,11 @@ body {
   width: min(320px, 60%);
   display: flex;
   flex-direction: column;
-  background: #fff;
-  border: 2px outset #fff;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 30%);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 45%);
 }
 
 .list-overlay ul {
@@ -1165,7 +980,7 @@ body {
 }
 
 .list-overlay li.cursor {
-  background: #cce0ff;
+  background: rgb(255 255 255 / 16%);
 }
 
 .list-overlay label {
@@ -1177,7 +992,7 @@ body {
   display: flex;
   gap: 4px;
   padding: 4px;
-  background: #d4d0c8;
+  border-top: 1px solid var(--line);
 }
 
 /* 看板エディタ。ログ欄の上に重ねる */
@@ -1186,17 +1001,18 @@ body {
   inset: 8px;
   display: flex;
   flex-direction: column;
-  background: #d4d0c8;
-  border: 2px outset #fff;
-  box-shadow: 0 2px 12px rgb(0 0 0 / 35%);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 45%);
   z-index: 2;
 }
 
 .board-title {
-  padding: 2px 6px;
-  background: #0a246a;
-  color: #fff;
+  padding: 8px 14px;
   font-weight: bold;
+  border-bottom: 1px solid var(--line);
 }
 
 .board-toolbar {
@@ -1249,7 +1065,8 @@ body {
 .board-preview {
   flex: 1;
   overflow-y: auto;
-  border: 2px inset #fff;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
 }
 
 .board-buttons {
@@ -1269,61 +1086,70 @@ body {
   flex: 1;
 }
 
-.priv-panel {
-  width: 300px;
-  display: flex;
-  flex-direction: column;
-  border-left: 3px solid #d4d0c8;
-  background: #d4d0c8;
-  min-height: 0;
-}
-
-.priv-head {
-  display: flex;
-  justify-content: space-between;
-  padding: 2px 4px;
-  font-weight: bold;
-}
-
 .priv-convs {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px;
-  padding: 2px;
+  gap: 4px;
+}
+
+.priv-convs button {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  color: #ddd;
+  background: rgb(255 255 255 / 8%);
+  border: 1px solid rgb(255 255 255 / 25%);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.priv-convs button svg {
+  margin: 0;
 }
 
 .priv-convs button.active {
-  background: #fff;
-  border-style: inset;
+  color: #fff;
+  background: rgb(255 255 255 / 24%);
+  border-color: rgb(255 255 255 / 55%);
 }
 
 .priv-convs button.unread {
-  background: #ffd0d0;
+  background: #6a3434;
+  border-color: #ff8a7a;
 }
 
 .priv-log {
   flex: 1;
   overflow-y: auto;
-  border: 2px inset #fff;
   min-height: 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 35%);
 }
 
-.priv-input {
-  margin: 2px 0;
+.priv-input,
+.priv-users > button {
+  padding: 4px 8px;
+  color: #fff;
+  background: #1c242c;
+  border: 1px solid #44505c;
+  border-radius: 6px;
 }
 
 .priv-users {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 2px;
-  max-height: 30%;
+  gap: 6px;
 }
 
 .priv-users-list {
+  flex: 1;
   overflow-y: auto;
-  background: #fff;
-  border: 2px inset #fff;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 35%);
 }
 
 .priv-users-list label {
@@ -1357,11 +1183,12 @@ body {
 .gra-picker .gra {
   padding: 2px;
   border: 2px solid transparent;
-  background: #fff;
+  border-radius: 6px;
+  background: var(--surface-2);
 }
 
 .gra-picker .gra.selected {
-  border-color: #0a246a;
+  border-color: #ffd27a;
 }
 
 .gra-picker .gra span {
@@ -1373,23 +1200,69 @@ body {
   zoom: 2;
 }
 
-/* 設定画面。main 窓に重ねる */
+/* 設定画面。キャラを選ぶ画面では窓に重ね、地図を出している間は右のサイドパネルに入れる */
 .settings-panel {
   position: absolute;
   inset: 24px;
   display: flex;
   flex-direction: column;
-  background: #d4d0c8;
-  border: 2px outset #fff;
-  box-shadow: 0 2px 12px rgb(0 0 0 / 35%);
-  /* 設定と取得の画面。モダンで地図に重ねる物(方角・ログ・札 3〜6)より上、確かめる窓(.ask-backdrop 20)より下 */
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid #000;
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 45%);
+  /* 地図に重ねる物(方角・ログ・札 3〜6)より上、確かめる窓(.ask-backdrop 20)より下 */
   z-index: 15;
+  color-scheme: dark;
+}
+
+.settings-panel > .board-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px 8px 14px;
+  background: none;
+  border-bottom: 1px solid var(--line);
+}
+
+.settings-panel > .board-title button {
+  display: grid;
+  padding: 2px;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.settings-panel > .board-title svg {
+  margin: 0;
+}
+
+.settings-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.settings-tools .bag-search {
+  margin-left: 0;
+}
+
+.settings-tools .bag-search input {
+  width: 100%;
 }
 
 .settings-note {
   margin: 0;
   font-size: 12px;
-  color: #666;
+  color: var(--text-dim);
+}
+
+.settings-message {
+  margin: 0;
+  color: #ffd27a;
 }
 
 .settings-body {
@@ -1397,12 +1270,43 @@ body {
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px;
+  gap: 8px;
+  padding: 10px 12px;
 }
 
 .settings-body input[type="number"] {
-  width: 80px;
+  width: 64px;
+}
+
+.settings-body input:not([type]),
+.settings-body input[type="number"],
+.settings-body select,
+.settings-body button {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+
+.settings-body button {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+.settings-body table input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.settings-body th {
+  white-space: nowrap;
+  font-weight: normal;
+  color: var(--text-dim);
+  text-align: left;
 }
 
 /* 設定の見出しごとの枠 (#173) */
@@ -1412,8 +1316,13 @@ body {
   gap: 6px;
   margin: 0;
   padding: 6px 10px 10px;
-  border: 1px solid rgb(128 128 128 / 40%);
-  border-radius: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+/* 検索で隠した項目。display を決めた項目 (.settings-range など) も隠す */
+.settings-body [hidden] {
+  display: none !important;
 }
 
 .settings-group legend {
@@ -1436,25 +1345,18 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: #e8e6e0;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #a8a49c;
-  border: 3px solid #e8e6e0;
+  background: rgb(255 255 255 / 28%);
+  border: 3px solid transparent;
+  background-clip: padding-box;
   border-radius: 7px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #888;
-}
-
-/* map 窓のリストで右クリックしてチェックした行 */
-.name-list.list li {
-  cursor: pointer;
-}
-.name-list.list li.checked {
-  background: #c8dcff;
+  background-color: rgb(255 255 255 / 45%);
 }
 
 /* 語や数を聞くダイアログ(AskDialog) */
@@ -1469,10 +1371,12 @@ body {
 }
 .ask-dialog {
   min-width: 280px;
-  padding: 10px 14px;
-  background: #fff;
-  border: 1px solid #808080;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
+  padding: 12px 16px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 45%);
 }
 .ask-dialog h2 {
   margin: 0 0 8px;
@@ -1497,11 +1401,13 @@ body {
   position: fixed;
   z-index: 30;
   margin: 0;
-  padding: 2px 0;
+  padding: 4px 0;
   list-style: none;
-  background: #fff;
-  border: 1px solid #808080;
-  box-shadow: 0 2px 6px rgb(0 0 0 / 25%);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 45%);
 }
 .tag-menu li {
   position: relative;
@@ -1510,7 +1416,7 @@ body {
   cursor: default;
 }
 .tag-menu li:hover {
-  background: #cde;
+  background: rgb(255 255 255 / 12%);
 }
 .tag-menu ul {
   display: none;
@@ -1525,8 +1431,8 @@ body {
 /* macOS の窓の中のメニューバー(MenuBar.tsx) */
 .menu-bar {
   display: flex;
-  border-bottom: 1px solid #c0c0c0;
-  background: #f6f6f6;
+  border-bottom: 1px solid #000;
+  background: #1a1e1a;
   user-select: none;
 }
 
@@ -1550,7 +1456,7 @@ body {
 
 .menu-title.open,
 .menu-item:hover {
-  background: #3b7de0;
+  background: rgb(255 255 255 / 16%);
   color: #fff;
 }
 
@@ -1561,9 +1467,11 @@ body {
   z-index: 20;
   min-width: 220px;
   padding: 4px 0;
-  background: #fff;
-  border: 1px solid #b0b0b0;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  box-shadow: 0 3px 8px rgb(0 0 0 / 45%);
   display: flex;
   flex-direction: column;
 }
@@ -1581,7 +1489,7 @@ body {
 
 .menu-header {
   padding: 3px 12px 1px 8px;
-  color: #808080;
+  color: var(--text-dim);
   font-size: 90%;
 }
 
@@ -1621,55 +1529,15 @@ body {
 /* リストの今のページの行の、1桁の番号(#84) */
 .list-key {
   margin-right: 4px;
-  color: #808080;
+  color: var(--text-dim);
 }
 
 .download-list td {
   padding: 2px 8px 2px 0;
 }
 
-/* マップをログと同じ窓に出す時(settings.singleWindow)。地図はログの左。幅は App.tsx の MapPane が決める */
-.map-pane {
-  flex: none;
-  min-width: 200px;
-  max-width: calc(100% - 200px);
-  display: flex;
-}
-
-.map-pane > .map-window {
-  flex: 1;
-  min-width: 0;
-}
-
-.map-pane-splitter {
-  flex: none;
-  width: 5px;
-  cursor: col-resize;
-  background: #d4d0c8;
-  border-left: 1px solid #fff;
-  border-right: 1px solid #808080;
-  touch-action: none;
-}
-
-/* 縦長の窓では地図を上に積む。幅は窓いっぱいにし、高さは 55% */
-@media (max-aspect-ratio: 6/5) {
-  .main-body.single {
-    flex-direction: column;
-  }
-
-  .main-body.single > .map-pane {
-    width: auto !important;
-    height: 55%;
-  }
-
-  .main-body.single > .map-pane-splitter {
-    display: none;
-  }
-}
-
 /* ボタンのアイコン(lucide-react)。文字の大きさと色に合わせる */
-button > svg,
-.toggle > svg {
+button > svg {
   width: 1.1em;
   height: 1.1em;
   vertical-align: -0.2em;
@@ -1677,8 +1545,7 @@ button > svg,
   flex-shrink: 0;
 }
 
-button > svg:only-child,
-.toggle > svg:only-child {
+button > svg:only-child {
   margin-right: 0;
 }
 
@@ -1691,10 +1558,12 @@ button > svg:only-child,
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 2px 4px;
-  background: #f0f0f0;
-  border: 1px solid #a0a0a0;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  padding: 3px 6px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 45%);
 }
 
 .log-find input {
@@ -1718,43 +1587,231 @@ button > svg:only-child,
 }
 
 /*
- * モダン(settings.modern)。地図を main 窓いっぱいに描き、地名と HP・MP、方角、ログ、入力欄を重ねる。
+ * 地図を出しているタブ(.modern)。地図を main 窓いっぱいに描き、地名と HP・MP、方角、ログ、入力欄を重ねる。
  * 文字は白に黒の縁取り、色の付いた文字は白へ寄せて薄くする(App.tsx の lightenColors)
  */
-.main.modern {
+.main {
   --edge: #000;
   --outline: -1px -1px 0 var(--edge), 0 -1px 0 var(--edge), 1px -1px 0 var(--edge), -1px 0 0 var(--edge), 1px 0 0 var(--edge),
     -1px 1px 0 var(--edge), 0 1px 0 var(--edge), 1px 1px 0 var(--edge);
   background: #101410;
 }
 
-.main.modern .tab-bar {
+.main .tab-bar {
   background: #1a1e1a;
   border-bottom-color: #000;
 }
 
-.main.modern .tab {
+.main .tab {
   background: #2c322c;
   border-color: #000;
   color: #ddd;
 }
 
-.main.modern .tab.active {
+.main .tab.active {
   background: #4a544a;
   color: #fff;
 }
 
-.main.modern .tab.unread {
+.main .tab.unread {
   background: #6a3434;
 }
 
-.main.modern .tab-label,
-.main.modern .tab-close {
+.main .tab-label,
+.main .tab-close {
   color: inherit;
 }
 
-.main-body.modern {
+/* 地図を出している間の本文。左に地図の欄 (.stage)、右にサイドパネルとアイコンの列を並べる */
+.main-body {
   position: relative;
+  flex-direction: row;
+}
+
+/* 地図と、地図に重ねる物 (HUD・ログ・魔法の列・店など) の欄。サイドパネルを開くと狭まる */
+.stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+/* 右のサイドパネル (SidePanel.tsx)。地図に重ねず横に置く */
+.side-panel {
+  flex: none;
+  /* 1280px の窓で、地図の欄に魔法の列が 1 行で収まる幅 */
+  width: min(340px, 40vw);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  color: #fff;
+  background: #141a20;
+  border-left: 1px solid #000;
+}
+
+.side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px 6px 14px;
+  font-weight: bold;
+  border-bottom: 1px solid rgb(255 255 255 / 12%);
+}
+
+.side-head button {
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.side-head button:hover {
+  background: rgb(255 255 255 / 12%);
+}
+
+.side-head svg {
+  margin: 0;
+}
+
+.side-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 中に入れる部品は、浮かべていた時の枠と位置を外す */
+.side-body > .bag-panel,
+.side-body > .settings-panel {
+  position: static;
+  flex: 1;
+  min-height: 0;
+  width: auto;
+  inset: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+/* 右端のアイコンの列。閉じている間も出す */
+.side-rail {
+  flex: none;
+  width: 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  background: #0c1014;
+  border-left: 1px solid #000;
+}
+
+.side-rail-button {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: #cfd6dc;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.side-rail-button svg {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+}
+
+.side-rail-button:hover {
+  background: rgb(255 255 255 / 10%);
+}
+
+.side-rail-button[aria-pressed="true"] {
+  background: rgb(255 255 255 / 16%);
+  border-color: rgb(255 255 255 / 35%);
+  color: #fff;
+}
+
+/* 設定は列の一番下に置く */
+.side-rail-last {
+  margin-top: auto;
+}
+
+.side-rail-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff5a4a;
+  box-shadow: 0 0 0 2px #0c1014;
+}
+
+/* ステータスのタブ */
+.status-view {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  overflow-y: auto;
+}
+
+.status-name {
+  font-size: 15px;
+  font-weight: bold;
+}
+
+.status-view dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 16px;
+  margin: 4px 0;
+}
+
+.status-view dl > div {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid rgb(255 255 255 / 10%);
+}
+
+.status-view dt {
+  color: rgb(255 255 255 / 65%);
+}
+
+.status-view dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.status-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.status-view > .bag-offer {
+  float: none;
+  align-self: flex-start;
+  padding: 4px 12px;
+}
+
+/* priv のタブ。上に会話の一覧、下に選んだ会話か、相手を選ぶ欄 */
+.priv-pane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px 10px;
 }
 
 .modern-map {
@@ -1762,11 +1819,11 @@ button > svg:only-child,
   inset: 0;
 }
 
-.map-window.modern {
+.map-window {
   background: #101410;
 }
 
-.map-window.modern .map-area {
+.map-window .map-area {
   background: #101410;
 }
 
@@ -1905,7 +1962,7 @@ button > svg:only-child,
 }
 
 /* ログ。透過の入った白い角丸の枠で囲み、高さは右上のボタンで選ぶ(--log-h) */
-.main-body.modern > .log-area {
+.stage > .log-area {
   position: absolute;
   left: 16px;
   bottom: 12px;
@@ -1925,7 +1982,7 @@ button > svg:only-child,
   box-shadow: 0 2px 10px rgb(0 0 0 / 35%);
 }
 
-.main.modern .log-area .phi-log {
+.main .log-area .phi-log {
   background: transparent;
   color: #fff;
   text-shadow: var(--outline);
@@ -1937,31 +1994,31 @@ button > svg:only-child,
 
 /* リストはログ欄の下端に揃え、上へ伸ばす。ログ欄を小にした時(窓の 20%)に、魔法の一覧などが見切れた為。
    選択肢が少なくても、1 ページの 9 行(1 行 20px)が入る高さにする。窓の 60% を超える時は中でスクロールする */
-.main.modern .list-overlay {
+.main .list-overlay {
   top: auto;
   max-height: 60vh;
   z-index: 5;
 }
 
-.main.modern .list-overlay ul {
+.main .list-overlay ul {
   flex: 0 1 auto;
   min-height: min(calc(9 * 20px), calc(60vh - 45px));
 }
 
 /* 行が少ない時も、新しい行を枠の下に寄せる */
-.main.modern .log-area .phi-log > div {
+.main .log-area .phi-log > div {
   min-height: 100%;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
 }
 
-.main.modern .phi-log [data-lc] {
+.main .phi-log [data-lc] {
   color: var(--lc) !important;
 }
 
 /* ログを窓いっぱいに広げてログだけ見るモード。地図が透けない様に背景を濃くし、右上のボタンと魔法の列も隠す */
-.main-body.modern > .log-area.log-max {
+.stage > .log-area.log-max {
   left: 16px;
   right: 16px;
   top: 16px;
@@ -2033,44 +2090,66 @@ button > svg:only-child,
   background: rgb(255 255 255 / 28%);
 }
 
-/* priv の欄は右に重ねる。上は方角の下から */
-.main-body.modern .priv-panel {
-  position: absolute;
-  top: 64px;
-  right: 16px;
-  bottom: 12px;
-  z-index: 4;
+/* ログの枠は縦に、ログ、入力欄の順に積む */
+.stage > .log-area {
+  flex-direction: column;
 }
 
-/* 入力欄とボタンは一番下。地図が透けて見えるよう暗くするだけ */
-.main.modern .input-area {
-  border-top: none;
-  background: #101410;
+.stage > .log-area > .log-menu-area {
+  display: flex;
+  flex: 1;
+  min-height: 0;
 }
 
-.main.modern .toggle {
-  color: #ddd;
-  background: transparent;
-  border-color: #555;
+/* 入力欄。ログの枠の下端 */
+.log-area > .input-area {
+  flex: none;
+  border-top: 1px solid rgb(255 255 255 / 20%);
 }
 
-.main.modern .toggle.on {
-  background: #4a544a;
-  color: #fff;
+.chat-input {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 8px 8px;
 }
 
-.main.modern .input-line {
-  color: #fff;
-  background: #1c221c;
-  border: 1px solid #555;
+.chat-mode {
+  flex: none;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
   border-radius: 6px;
+  padding: 3px 4px;
+  color-scheme: dark;
 }
 
-.main.modern .input-line.loud {
+.chat-mode.unread {
+  border-color: #ff8a7a;
+}
+
+.main .input-line {
+  flex: 1;
+  min-width: 0;
+  color: #fff;
+  background: rgb(0 0 0 / 45%);
+  border: 1px solid rgb(255 255 255 / 30%);
+  border-radius: 6px;
+  resize: none;
+}
+
+.main .input-line.loud {
   background: #5a5200;
 }
 
-.main.modern .status-bar {
+/* 使っていない間は、ログの上のボタンを薄くして地図を見せる */
+.stage > .log-area:not(:hover):not(:focus-within) .log-height {
+  opacity: 0.35;
+}
+
+.main .status-bar {
   display: none;
 }
 
@@ -2090,7 +2169,7 @@ button > svg:only-child,
 }
 
 /* モダンはログが左下にあるので、右下に出す */
-.map-window.modern .map-follow {
+.map-window .map-follow {
   left: auto;
   right: 16px;
   /* 魔法の列 (.spell-bar、高さ 58px) の上。同じ所に置いていた為、列の裏に隠れて見えなかった */
@@ -2325,35 +2404,6 @@ button > svg:only-child,
   flex: 1;
 }
 /* カバン(BagPanel.tsx)。看板の札(.sign-card)と同じ見た目で、右に寄せる */
-/* 方角(右上)の左へ横に並べる。下へ並べると、右に開く priv の欄の閉じるボタンに重なる */
-.bag-button {
-  position: absolute;
-  top: 6px;
-  right: 64px;
-  z-index: 5;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  color: #fff;
-  /* 茶色のリュックが目立つよう、明るい地にする */
-  background: rgb(240 234 220 / 92%);
-  border: 1.5px solid rgb(0 0 0 / 55%);
-  border-radius: 50%;
-  box-shadow: 0 2px 6px rgb(0 0 0 / 40%);
-  cursor: pointer;
-}
-
-/* カバンのボタンの左に並べる */
-.status-button-modern {
-  right: 114px;
-}
-
-
-.bag-button:hover {
-  background: rgb(255 252 244);
-}
 
 .bag-panel {
   position: absolute;
@@ -2429,6 +2479,28 @@ button > svg:only-child,
 
 .bag-offer + .bag-offer {
   margin-right: 6px;
+}
+
+/* 世界 (phi.cls の ACTS) が出すボタンの行。両替など */
+.bag-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bag-act {
+  font: inherit;
+  font-size: 12px;
+  color: #fff;
+  background: rgb(255 255 255 / 15%);
+  border: 1px solid rgb(255 255 255 / 45%);
+  border-radius: 6px;
+  padding: 2px 12px;
+  cursor: pointer;
+}
+
+.bag-act:hover {
+  background: rgb(255 255 255 / 25%);
 }
 
 /* 選択モードのチェックの印。タイルの左上に置く */
@@ -2651,7 +2723,11 @@ button > svg:only-child,
   gap: 2px;
   padding: 8px 10px;
   font-size: 13px;
-  background: rgb(255 255 255 / 8%);
+  /* 一覧が長くても、選んだ物の情報をスクロールせずに見せる。下に貼り付け、後ろの一覧が透けない色にする */
+  position: sticky;
+  bottom: 0;
+  background: #23272b;
+  box-shadow: 0 -6px 10px rgb(16 20 24 / 80%);
   border-radius: 8px;
 }
 
@@ -2696,7 +2772,7 @@ button > svg:only-child,
 }
 
 /* モダンの看板エディタは main 窓いっぱい。ログと priv の欄(4)、カバンとステータスのボタン(5)より上で、カバン(7)より下 */
-.main-body.modern .board-editor {
+.main-body .board-editor {
   z-index: 6;
 }
 
@@ -2748,11 +2824,6 @@ button > svg:only-child,
   border: 1px solid rgb(255 255 255 / 40%);
   border-radius: 8px;
   cursor: pointer;
-}
-
-/* priv の欄(幅 300px と左の枠 3px)を開いている間は、その左に出す */
-.right-stack.beside-priv {
-  right: 327px;
 }
 
 .party-name {
@@ -2850,109 +2921,6 @@ button > svg:only-child,
   background: rgb(255 255 255 / 15%);
 }
 
-/* 入力欄の上の「全体」「パーティ」のタブ(App.tsx の InputEditor) */
-.chat-tabs {
-  display: flex;
-  margin-right: 6px;
-}
-
-.chat-tabs button {
-  padding: 0 10px;
-  border: 1px outset #fff;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-
-.chat-tabs button[aria-selected="true"] {
-  border-style: inset;
-  background: #c0bcb4;
-  font-weight: bold;
-}
-
-.chat-tabs button.unread {
-  background: #ffd0d0;
-}
-
-.main.modern .chat-tabs button {
-  color: #ddd;
-  border-color: #555;
-}
-
-.main.modern .chat-tabs button[aria-selected="true"] {
-  background: #4a544a;
-  color: #fff;
-}
-
-.main.modern .chat-tabs button.unread {
-  background: #7a3a3a;
-  color: #fff;
-}
-
-/* priv の相手ごとの窓(PrivPanel.tsx の PrivWindow)。main 窓の本文の中に浮かべる */
-/* priv の窓と欄の層。中の z は層の外へ出ない。カバン (11) と地図のメニュー (12) より下 (#140) */
-.priv-layer {
-  position: absolute;
-  inset: 0;
-  z-index: 9;
-  isolation: isolate;
-  pointer-events: none;
-}
-
-.priv-layer > * {
-  pointer-events: auto;
-}
-
-.priv-window {
-  position: absolute;
-  width: 300px;
-  height: 260px;
-  display: flex;
-  flex-direction: column;
-  background: #d4d0c8;
-  border: 2px outset #fff;
-  box-shadow: 0 4px 12px rgb(0 0 0 / 35%);
-}
-
-.priv-window.min {
-  height: auto;
-}
-
-.priv-window-head {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px 4px;
-  font-weight: bold;
-  color: #fff;
-  background: #0a246a;
-  cursor: move;
-  user-select: none;
-  touch-action: none;
-}
-
-.priv-window-head.unread {
-  background: #a02020;
-}
-
-.priv-window-head span {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.priv-window-head button {
-  display: grid;
-  place-items: center;
-  padding: 0 2px;
-  cursor: pointer;
-}
-
-.priv-window-head svg {
-  width: 14px;
-  height: 14px;
-}
 
 /* 魔法の列 (SpellBar.tsx)。モダンの地図の右下に、覚えている呪文をアイコンで並べる */
 .spell-bar {
@@ -3053,7 +3021,6 @@ button > svg:only-child,
 .spell-tile.skip-low.on {
   background: #2e7d4f;
 }
-
 
 .spell-tile {
   position: relative;
@@ -3176,4 +3143,107 @@ button > svg:only-child,
 
 .party-follow[aria-pressed="true"] {
   background: rgb(134 209 90 / 35%);
+}
+
+/* サイドパネルのログ (priv)。スキンのログの CSS (body の地と文字の色) より優先して暗い地にし、色の付いた文字は白へ寄せる */
+.main .side-panel .phi-log {
+  color: #fff;
+  background: rgb(0 0 0 / 35%);
+}
+
+.main .side-panel .phi-log [data-lc] {
+  color: var(--lc) !important;
+}
+
+/* 見出しはサイドパネルが出す */
+.side-body .board-title {
+  display: none;
+}
+
+/* コマンドパレット (CommandPalette.tsx)。窓の上の方に重ねる */
+.palette-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 18;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 10vh;
+  background: rgb(0 0 0 / 30%);
+}
+
+.palette {
+  width: min(560px, calc(100% - 32px));
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 55%);
+  overflow: hidden;
+}
+
+.palette-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.palette-input svg {
+  margin: 0;
+  flex: none;
+}
+
+.palette-input input {
+  flex: 1;
+  font: inherit;
+  font-size: 15px;
+  color: inherit;
+  background: none;
+  border: 0;
+  outline: none;
+}
+
+.palette-list {
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.palette-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.palette-list li[aria-selected="true"] {
+  background: rgb(255 255 255 / 12%);
+}
+
+.palette-menu {
+  flex: none;
+  width: 6em;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.palette-text {
+  flex: 1;
+}
+
+.palette-check {
+  color: #8fd18f;
+}
+
+.palette-none {
+  color: var(--text-dim);
+  cursor: default;
 }

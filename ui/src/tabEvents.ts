@@ -74,6 +74,8 @@ export function tabEvent(t: Tab, ev: UiEvent, now: number): Tab {
       // 断られた理由 (bagMessage) は残す。まとめて送った途中の 1 行が断られても、後の一覧で消えない様に。
       // 消すのは次の操作を送る時 (sendBag)
       return { ...t, bag: ev.items };
+    case "acts":
+      return { ...t, acts: ev.acts.length ? ev.acts : undefined };
     case "bagRefused":
       return { ...t, bagMessage: BAG_REFUSED[ev.reason] ?? `出し入れ出来ません(${ev.reason})` };
     case "edit":

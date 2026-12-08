@@ -3,15 +3,19 @@ import { afterSend, caretLine, prepareLine } from "./chat.ts";
 import { sendLine } from "./keyInput";
 import { confirmBox } from "./MessageDialog";
 import { popupTagMenu } from "./TagMenuPopup";
-import { ArrowDownToLine, Check, FolderOpen, Megaphone, MessageSquare, Layers, Save, X, MapPin } from "lucide-react";
+import { Check, Megaphone, X } from "lucide-react";
 
-/** 入力欄のツールバーと同じ切り替えのメニュー項目(src-tauri/src/menu.rs の 操作)。App から InputEditor へ送る */
-export const INPUT_MENU = ["loud", "all-tab", "log-save", "log-follow", "open-log-dir"];
+/** 発言の種類を切り替えるメニュー項目(src-tauri/src/menu.rs の 操作)。App から InputEditor へ送る */
+export const INPUT_MENU = ["loud", "all-tab"];
 export const INPUT_MENU_EVENT = "phi-input-menu";
 
+/** 発言の種類。say は普通の発言、area は同じ区域の全員へ (#190)、all は全部のタブのキャラで発言する。パーティは props.party.mode */
+type Mode = "say" | "loud" | "area" | "all";
+
 /**
- * 入力欄(Philly の InputEdit)。Philly と同じ複数行のエディタで、Enter はカーソルの行を送り、送った行は欄に残す。
- * Ctrl+Enter はパーティの発言、Shift+Enter は改行。
+ * 入力欄(Philly の InputEdit)。ログの枠の下端に置く。Philly と同じ複数行のエディタで、Enter はカーソルの行を送り、
+ * 送った行は欄に残す。Ctrl+Enter はパーティの発言、Shift+Enter は改行。
+ * 大声・エリア・パーティ・全タブ発言は、左の選択で切り替える。
  * value を React に持たせない。ログが届くたびの再描画で value を書き戻すと、WebKitGTK が変換中の文字を消す
  */
 export function InputEditor(props: {
@@ -20,24 +24,23 @@ export function InputEditor(props: {
   talkAdd: string;
   sessions: number[];
   disabled: boolean;
-  onPriv: () => void;
-  /** パーティに入っている間だけ出す、入力欄の上の「全体」「パーティ」のタブ */
+  /** パーティに入っている間だけ選べる、仲間だけに発言し仲間の発言だけをログに出す種類 */
   party: { mode: boolean; unread: boolean } | null;
   onPartyMode: (on: boolean) => void;
-  logSave: boolean;
-  onLogSave: (on: boolean) => void;
-  onOpenLogDir: () => void;
-  logFollow: boolean;
-  onLogFollow: (on: boolean) => void;
 }) {
-  const [loud, setLoud] = useState(false);
-  // エリアの発言 (同じ区域の全員へ。#190)。大声とは同時に選ばない
-  const [area, setArea] = useState(false);
+  const [mode, setModeRaw] = useState<Mode>("say");
+  const loud = mode === "loud" && !props.party?.mode;
+  const area = mode === "area" && !props.party?.mode;
+  const allTab = mode === "all" && !props.party?.mode;
   // 確認で「すべて大声」を選んだ。大声を解除するまで確認せず、送っても大声のままにする(Philly の大声の確認)
   const [loudAll, setLoudAll] = useState(false);
   // 大声の確認で答えを待っている発言
   const [loudAsk, setLoudAsk] = useState<{ deliver: () => void; ta: HTMLTextAreaElement } | null>(null);
-  const [allTab, setAllTab] = useState(false);
+  const setMode = (m: Mode) => {
+    setModeRaw(m);
+    setLoudAll(false);
+    if (props.party?.mode) props.onPartyMode(false);
+  };
   // 連続送信を 100ms 空ける(Philly の SendFromInputEdit)
   const lastSend = useRef(0);
 
@@ -68,7 +71,7 @@ export function InputEditor(props: {
     if (allTab) {
       confirmBox("全タブに発言します。\nよろしいですか？").then((ok) => {
         if (ok) deliver();
-        else setAllTab(false);
+        else setMode("say");
         ta.focus();
       });
       return;
@@ -85,13 +88,8 @@ export function InputEditor(props: {
   useEffect(() => {
     const onMenu = (e: Event) => {
       const id = (e as CustomEvent<string>).detail;
-      if (id === "loud") {
-        setLoud((v) => !v);
-        setLoudAll(false);
-      } else if (id === "all-tab") setAllTab((v) => !v);
-      else if (id === "log-save") props.onLogSave(!props.logSave);
-      else if (id === "log-follow") props.onLogFollow(!props.logFollow);
-      else if (id === "open-log-dir") props.onOpenLogDir();
+      if (id === "loud") setMode(loud ? "say" : "loud");
+      else if (id === "all-tab") setMode(allTab ? "say" : "all");
     };
     window.addEventListener(INPUT_MENU_EVENT, onMenu);
     return () => window.removeEventListener(INPUT_MENU_EVENT, onMenu);
@@ -102,7 +100,7 @@ export function InputEditor(props: {
     setLoudAsk(null);
     if (!ask) return;
     if (answer === "all") setLoudAll(true);
-    else setLoud(false);
+    else setMode("say");
     if (answer === "no") ask.ta.focus();
     else ask.deliver();
   }
@@ -164,75 +162,27 @@ export function InputEditor(props: {
           </div>
         </div>
       )}
-      <div className="input-toolbar">
-        {props.party && (
-          <div className="chat-tabs" role="tablist">
-            <button role="tab" aria-selected={!props.party.mode} onClick={() => props.onPartyMode(false)}>
-              全体
-            </button>
-            <button
-              role="tab"
-              aria-selected={props.party.mode}
-              className={props.party.unread ? "unread" : undefined}
-              title="仲間だけに発言し、仲間の発言だけを出す"
-              onClick={() => props.onPartyMode(true)}
-            >
-              パーティ
-            </button>
-          </div>
-        )}
-        <label className={loud ? "toggle on" : "toggle"}>
-          <input
-            type="checkbox"
-            checked={loud}
-            onChange={(e) => {
-              setLoud(e.target.checked);
-              if (e.target.checked) setArea(false);
-              if (!e.target.checked) setLoudAll(false);
-            }}
-          />
-          <Megaphone />
-          {loudAll ? "すべて大声" : "大声"}
-        </label>
-        <label className={area ? "toggle on" : "toggle"} title="同じ区域の全員に発言する (先頭に & を付けて送る)">
-          <input
-            type="checkbox"
-            checked={area}
-            onChange={(e) => {
-              setArea(e.target.checked);
-              if (e.target.checked) {
-                setLoud(false);
-                setLoudAll(false);
-              }
-            }}
-          />
-          <MapPin />
-          エリア
-        </label>
-        <label className={allTab ? "toggle on" : "toggle"}>
-          <input type="checkbox" checked={allTab} onChange={(e) => setAllTab(e.target.checked)} />
-          <Layers />
-          全タブ発言
-        </label>
-        <label className={props.logFollow ? "toggle on" : "toggle"} title="ログが増えたら最下行へ移る">
-          <input type="checkbox" checked={props.logFollow} onChange={(e) => props.onLogFollow(e.target.checked)} />
-          <ArrowDownToLine />
-          ログを固定
-        </label>
-        <label className={props.logSave ? "toggle on" : "toggle"}>
-          <input type="checkbox" checked={props.logSave} onChange={(e) => props.onLogSave(e.target.checked)} />
-          <Save />
-          ログ保存
-        </label>
-        <button className="toggle" title="ログの保存先のフォルダを開く" onClick={props.onOpenLogDir}>
-          <FolderOpen />
-          保存先
-        </button>
-        <button className="toggle" onClick={props.onPriv}>
-          <MessageSquare />
-          priv
-        </button>
-      </div>
+      <div className="chat-input">
+        <select
+          className={props.party?.unread && !props.party.mode ? "chat-mode unread" : "chat-mode"}
+          title="発言の種類"
+          value={props.party?.mode ? "party" : mode}
+          disabled={props.disabled}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (v === "party") {
+              setModeRaw("say");
+              setLoudAll(false);
+              props.onPartyMode(true);
+            } else setMode(v as Mode);
+          }}
+        >
+          <option value="say">発言</option>
+          <option value="loud">{loudAll ? "すべて大声" : "大声"}</option>
+          <option value="area">エリア</option>
+          {props.party && <option value="party">{props.party.unread && !props.party.mode ? "パーティ ●" : "パーティ"}</option>}
+          <option value="all">全タブ</option>
+        </select>
       <textarea
         className={loud ? "input-line loud" : "input-line"}
         disabled={props.disabled}
@@ -242,10 +192,12 @@ export function InputEditor(props: {
           const ta = e.currentTarget;
           popupTagMenu(ta, (v) => (ta.value = v)).catch(console.error);
         }}
-        rows={3}
+        rows={2}
         spellCheck={false}
+        placeholder={props.party?.mode ? "仲間だけに発言" : area ? "同じ区域の全員に発言" : allTab ? "全部のタブのキャラで発言" : undefined}
         autoFocus
       />
+      </div>
     </div>
   );
 }

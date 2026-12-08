@@ -1,5 +1,4 @@
 // 利用者ガイドの画像を撮る。使い方は tools/guide/README.md
-// ガイドは v6 のサーバでモダンの画面を使う前提なので、モダンで撮る。窓の形の説明に使う classic.png だけをクラシック(1窓)で撮る
 import { chromium } from "playwright-core";
 import { mkdirSync } from "node:fs";
 
@@ -12,7 +11,7 @@ const browser = await chromium.launch({ executablePath: chrome });
 // vite のページ。別のポートで立てた時は GUIDE_URL で変える
 const base = process.env.GUIDE_URL ?? "http://localhost:5179";
 
-/** 新しいページで WPHI を開く。query は shot.tsx の切り替え(?modern など) */
+/** 新しいページで WPHI を開く。query は shot.tsx の切り替え(?smooth など) */
 async function open(query) {
   // UA に Windows を入れると、画像を http://phi-asset.localhost から読む(ui/src/asset.ts)。そこを guide_server へ回す
   const page = await browser.newPage({
@@ -28,7 +27,7 @@ async function open(query) {
 }
 const shotOf = (page) => (name, opts = {}) => page.screenshot({ path: `${out}/${name}.png`, ...opts });
 
-const page = await open("?modern");
+const page = await open("");
 const shot = shotOf(page);
 const button = (name) => page.getByRole("button", { name, exact: true });
 await button("接続").first().waitFor();
@@ -39,9 +38,9 @@ await button("接続").first().click();
 await page.waitForFunction(() => window.guideReady === true, null, { timeout: 30000 });
 await page.waitForTimeout(800);
 await shot("priv");
-await page.locator(".priv-window-head button[title^='閉じる']").click();
+await page.locator(".side-close").click();
 await page.waitForTimeout(300);
-// 持ち物の行を流し、右上にカバンのボタンを出してから全体を撮る
+// 持ち物の行を流し、右のアイコンの列にカバンを出してから全体を撮る
 await page.evaluate(() => window.guideEffect("bag"));
 await page.waitForTimeout(400);
 await shot("main");
@@ -53,11 +52,21 @@ await page.waitForTimeout(300);
 await page.locator(".bag-tile").nth(0).click();
 await page.waitForTimeout(200);
 await shot("bag");
+// カバンの選択モード。カバンの中の物を3つ選ぶ
+await button("選ぶ").click();
+for (const i of [0, 4, 5]) await page.locator(".bag-store .bag-tile").nth(i).click();
+await page.waitForTimeout(200);
+await shot("bag-select");
+await button("選ぶのをやめる").click();
 // カバンの足元の欄。「足元を見る」で #ex-inv floor を送り、足元の物の行を流す
 await button("足元を見る").click();
 await page.evaluate(() => window.guideEffect("fx-floor"));
 await page.waitForTimeout(300);
 await shot("bag-floor");
+// ステータス。右のアイコンの列から開く
+await page.locator("button[title=\"ステータス\"]").click();
+await page.waitForTimeout(200);
+await shot("status");
 await page.keyboard.press("Escape");
 await page.locator(".phi-log").focus();
 await page.keyboard.press("Escape");
@@ -80,10 +89,10 @@ await page.waitForTimeout(300);
 await shot("quest");
 await page.evaluate(() => window.guideEffect("quest-end"));
 // 入力欄の上のパーティのタブ
-await page.getByRole("tab", { name: "パーティ" }).click();
+await page.locator(".chat-mode").selectOption("party");
 await page.waitForTimeout(300);
 await shot("party-chat");
-await page.getByRole("tab", { name: "全体" }).click();
+await page.locator(".chat-mode").selectOption("say");
 await page.locator(".party-hud").click();
 await page.waitForTimeout(300);
 await shot("party");
@@ -159,7 +168,7 @@ await button("閉じる").click();
 // 地図の演出。行を流し、アニメーションを途中で止めて地図の周りを撮る。演出が消えるのを待ってから次へ。
 // ログと地名・HP・MP は地図に重なるので隠す
 await page.evaluate(() =>
-  document.querySelectorAll(".log-area, .modern-hud, .bag-button").forEach((e) => (e.style.visibility = "hidden")),
+  document.querySelectorAll(".log-area, .modern-hud").forEach((e) => (e.style.visibility = "hidden")),
 );
 // 自分は地図の真ん中にいる。Kotone が3マス東にいるので、右へ寄せて切り抜く
 const map = await page.locator("canvas").first().boundingBox();
@@ -195,7 +204,7 @@ await shot("target", { clip });
 await page.evaluate(() => document.getAnimations().forEach((a) => a.play()));
 await page.keyboard.press("Escape");
 await page.evaluate(() =>
-  document.querySelectorAll(".log-area, .modern-hud, .bag-button").forEach((e) => (e.style.visibility = "")),
+  document.querySelectorAll(".log-area, .modern-hud").forEach((e) => (e.style.visibility = "")),
 );
 
 // ログの絞り込み。演出で流した戦闘の行だけを出す
@@ -218,18 +227,20 @@ await page.locator(".phi-log").focus();
 await page.keyboard.press("Escape");
 await page.waitForTimeout(300);
 
+// コマンドパレット。Ctrl+K で開き、名前で探す
+await page.locator(".phi-log").focus();
+await page.keyboard.press("Control+KeyK");
+await page.locator(".palette input").fill("カバン");
+await page.waitForTimeout(200);
+await shot("palette");
+await page.keyboard.press("Enter");
+await page.waitForTimeout(300);
+await page.keyboard.press("Escape");
+
 // 設定
 await button("設定").click();
 await page.waitForTimeout(300);
 await shot("settings");
 await page.locator("fieldset.settings-group", { hasText: "戦闘" }).screenshot({ path: `${out}/settings-combat.png` });
-
-// クラシック(1窓)。窓の形の説明に使う
-const classic = await open("");
-await classic.getByRole("button", { name: "接続", exact: true }).first().click();
-await classic.waitForFunction(() => window.guideReady === true, null, { timeout: 30000 });
-await classic.locator(".priv-window-head button[title^='閉じる']").click();
-await classic.waitForTimeout(500);
-await shotOf(classic)("classic");
 
 await browser.close();

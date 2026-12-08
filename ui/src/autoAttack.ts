@@ -18,6 +18,19 @@ const STUCK_MS = 4000;
 /** 落とし物を拾う手順の 1 段ごとに待つ時間(ms)。地図の返事が届くのを待つ */
 const LOOT_WAIT_MS = 400;
 
+/** 攻撃の待ちが明けた後、#end-at を待つのを諦めるまで(ms)。待ちの間に hit を重ねると、サーバは待ちを 0.2 秒ずつ延ばす */
+const END_AT_GRACE_MS = 1500;
+
+/**
+ * 攻撃の待ちの間か。サーバは待ちの間に cast などで状態が変わると #end-at を送らない (phi_dm/mod.rs は ST_ATTACK のまま
+ * 待ちが明けた時だけ送る)。#attack のままだと自動攻撃が hit を送らずに止まるので、#v6 W の待ちが明けて
+ * END_AT_GRACE_MS 経ったら明けたとみなす。#v6 W の無いサーバでは #end-at だけで決める
+ */
+export function attackWaiting(s: MapState, now = performance.timeOrigin + performance.now()): boolean {
+  if (!s.mode?.attack) return false;
+  return !s.attackWait || now < s.attackWait.at + s.attackWait.ms + END_AT_GRACE_MS;
+}
+
 export type AutoDeps = {
   mapState(session: number): MapState | undefined;
   /** 表のタブのセッション */
@@ -62,7 +75,7 @@ export function createAutoAttack(deps: () => AutoDeps) {
     // 送った 1 歩の分を数えずにもう 1 歩送り、行き過ぎて対象のマスに重なった
     const o = session === d.active() ? pr.offset : { dx: 0, dy: 0 };
     // 自動攻撃のこちらの攻撃の待ちの間は、こちらを向いている敵の横へよける (target.ts の dodge)
-    const plan = attackPlan(o.dx || o.dy ? predictedMap(s.map, o.dx, o.dy) : s.map, s.target, { dodge: auto && !!s.mode?.attack });
+    const plan = attackPlan(o.dx || o.dy ? predictedMap(s.map, o.dx, o.dy) : s.map, s.target, { dodge: auto && !!attackWaiting(s) });
     const now = performance.now();
     if (plan.kind !== "wait") stuck.delete(session);
     if (plan.kind === "lost") {
@@ -78,7 +91,7 @@ export function createAutoAttack(deps: () => AutoDeps) {
       } else d.ok(session, was ? "対象を見失ったので、自動攻撃を止めました。" : "対象を見失いました。");
     } else if (plan.kind === "hit") {
       if (plan.near) lastNear.set(session, { id: s.target, dx: plan.near.x, dy: plan.near.y, at: now });
-      if (!(auto && s.mode?.attack)) {
+      if (!(auto && attackWaiting(s))) {
         // 自動攻撃は、技の待ちが明けていれば一番強い技を予約してから殴る (設定でオン。ui/src/skills.ts)
         // 待ちの明けた技のうち一番強い物。強い技が待ちの間は次に強い技を使うので、全ての技が順に出る
         const t = d.skills(session);
@@ -94,7 +107,7 @@ export function createAutoAttack(deps: () => AutoDeps) {
         d.sendMove(session, moveCommand(plan.key, "none", true));
       }
     } else if (!auto) d.sendLine(session, "hit");
-    else if (!s.mode?.attack) {
+    else if (!attackWaiting(s)) {
       // 道が無いなどで近づけないまま (待つだけのまま) STUCK_MS 経ったら、諦めて止める
       const since = stuck.get(session) ?? now;
       stuck.set(session, since);

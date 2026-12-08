@@ -202,6 +202,20 @@ pub enum Event {
     BagRefused {
         reason: String,
     },
+    /// `#ex-act 名前 文字` 〜 `#ex-act .`。世界 (phi.cls の ACTS) がカバンの画面に出すボタン。
+    /// 押すと `act 名前` を送る。空なら出さない
+    Acts {
+        acts: Vec<Act>,
+    },
+}
+
+/// カバンの画面のボタン 1 つ (`#ex-act` の欄)
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Act {
+    /// `act` の後ろに付けて送る名前 (英数字と _)
+    pub name: String,
+    /// ボタンの文字
+    pub label: String,
 }
 
 /// 目印 1 つ (`#v6 L` の欄)。自分からの差 (東と南が正)
@@ -913,6 +927,8 @@ pub struct Parser {
     /// `#v6 I` で届いた手持ちの枠(`#v6 I .` で Items にする)と、`#ex-inv I` で届いたインベントリの中身
     items: Vec<Option<Item>>,
     bag: Vec<Item>,
+    /// `#ex-act` で受けている途中のボタン
+    acts: Vec<Act>,
     /// `#v6 P` で届いた仲間(`#v6 P .` で Party にする)
     party: Vec<PartyMember>,
     /// `#v6 S` で届いた呪文。`#v6 S .` で Spells にする
@@ -1240,6 +1256,24 @@ impl Parser {
                     self.items.resize(no, None);
                 }
                 self.items[no - 1] = (!fields.is_empty()).then(|| parse_item(fields));
+            }
+            return Vec::new();
+        }
+        if let Some(rest) = text.strip_prefix("#ex-act ") {
+            if rest.trim() == "." {
+                return vec![Event::Acts {
+                    acts: std::mem::take(&mut self.acts),
+                }];
+            }
+            if let Some((name, label)) = rest.split_once(' ')
+                && !name.is_empty()
+                && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+                && self.acts.len() < MAX_LIST_LINES
+            {
+                self.acts.push(Act {
+                    name: name.to_string(),
+                    label: label.trim().to_string(),
+                });
             }
             return Vec::new();
         }
@@ -2548,5 +2582,23 @@ mod tests {
                 }
             );
         }
+    }
+
+    #[test]
+    fn ex_act() {
+        let mut p = Parser::new();
+        // 行は Shift_JIS で届く (両替)
+        assert!(p.feed(b"#ex-act exchange \x97\xbc\x91\xd6").is_empty());
+        assert!(p.feed(b"#ex-act ../x bad").is_empty());
+        assert_eq!(
+            p.feed(b"#ex-act ."),
+            vec![Event::Acts {
+                acts: vec![Act {
+                    name: "exchange".into(),
+                    label: "両替".into()
+                }]
+            }]
+        );
+        assert_eq!(p.feed(b"#ex-act ."), vec![Event::Acts { acts: vec![] }]);
     }
 }
