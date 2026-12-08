@@ -1108,6 +1108,10 @@ export function App() {
       case "fields":
         s.fields = ev.cells;
         break;
+      case "tone":
+        // 100 0 100 0 は元に戻す (狭間の歪みの外へ出た時など)
+        s.tone = ev.bright === 100 && ev.hue === 0 && ev.sat === 100 && ev.wobble === 0 ? undefined : { bright: ev.bright, hue: ev.hue, sat: ev.sat, wobble: ev.wobble };
+        break;
       case "charHp":
         s.charHp = { ...s.charHp, [ev.id]: { hp: ev.hp, ag: ev.ag, merc: ev.merc, low: ev.low } };
         break;

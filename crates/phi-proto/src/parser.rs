@@ -155,6 +155,14 @@ pub enum Event {
         #[serde(skip_serializing_if = "Option::is_none")]
         wait: Option<u32>,
     },
+    /// `#fx tone 明るさ 色相 彩度 揺れ`。地図の色の調子 (phi_dm の docs/dev/protocol-v6.md の「DM 演出」)。
+    /// 明るさと彩度は百分率、色相は回す角度、揺れは色相を揺らす幅。100 0 100 0 で元に戻す
+    Tone {
+        bright: u32,
+        hue: u32,
+        sat: u32,
+        wobble: u32,
+    },
     /// `#v6 F` 〜 `#v6 F .`。場の呪文 (phi_dm の docs/dev/field-magic.md) の、視界の中のマス。
     /// 届く度に前の場を全部置き換える (`#v6 F .` だけなら場は無い)
     Fields {
@@ -1324,6 +1332,24 @@ impl Parser {
         if text.trim_end() == "#v6 J" {
             return vec![Event::Jumped];
         }
+        // DM 演出 (#ex-switch fx=1)。今は tone だけを読み、他の #fx の行と申告の返事はログに出さずに捨てる
+        if let Some(rest) = text.strip_prefix("#fx ") {
+            let f: Vec<u32> = rest.split_whitespace().skip(1).filter_map(|v| v.parse().ok()).collect();
+            if rest.starts_with("tone ")
+                && let [bright, hue, sat, wobble, ..] = f[..]
+            {
+                return vec![Event::Tone {
+                    bright,
+                    hue,
+                    sat,
+                    wobble,
+                }];
+            }
+            return Vec::new();
+        }
+        if text.trim_end() == "#ex-switch fx=1" {
+            return Vec::new();
+        }
         if text.trim_end() == "#ex-switch move=diag" {
             return vec![Event::MoveDiag];
         }
@@ -2470,6 +2496,17 @@ mod tests {
         // 受けた側が読めなければ捨てる
         assert_eq!(p.feed(b"#v6 E hit 01 01 -- --"), vec![]);
         // 場の呪文 (#v6 F)。予兆と効いているマスを貯め、`#v6 F .` でまとめて置き換える
+        assert_eq!(
+            p.feed(b"#fx tone 70 120 150 20"),
+            vec![Event::Tone {
+                bright: 70,
+                hue: 120,
+                sat: 150,
+                wobble: 20
+            }]
+        );
+        assert!(p.feed(b"#fx glow 10").is_empty(), "tone の他の #fx はログに出さない");
+        assert!(p.feed(b"#ex-switch fx=1").is_empty());
         assert!(p.feed(b"#v6 F 03 04 w fire").is_empty());
         assert!(p.feed(b"#v6 F 03 05 a none").is_empty());
         assert_eq!(

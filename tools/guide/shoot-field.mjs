@@ -32,4 +32,12 @@ await page.evaluate(() => window.guideEffect("fx-field-end"));
 await page.evaluate(() => window.guideEffect("quad"));
 await page.waitForTimeout(600);
 await map.screenshot({ path: `${out}/field-breath.png` });
+// 地図の色の調子 (#fx tone)
+await page.evaluate(() => window.guideEffect("fx-tone-30"));
+await page.waitForTimeout(400);
+await map.screenshot({ path: `${out}/tone-30.png` });
+await page.evaluate(() => window.guideEffect("fx-tone-90"));
+await page.waitForTimeout(400);
+await map.screenshot({ path: `${out}/tone-90.png` });
+await page.evaluate(() => window.guideEffect("fx-tone-end"));
 await browser.close();

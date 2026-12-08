@@ -713,6 +713,7 @@ export function MapView() {
       </div>,
     ];
   });
+  const tone = state?.tone;
   // 場の呪文 (#v6 F)。予兆のマスは属性の色の枠で脈打ち、効いているマスは属性の色で光る。座標は視界の座標なので、#v6 E と同じく表示している範囲の左上を引く
   const fieldEls = (state?.fields ?? []).map((f, i) => (
     <div
@@ -774,6 +775,8 @@ export function MapView() {
             ref={mapCanvas}
             width={boardW * CHIP_SIZE}
             height={boardH * CHIP_SIZE + MAP_TOP}
+            // 地図の色の調子 (#fx tone)。地図の絵にだけ掛け、上に重ねる名前や場の呪文のマスは元の色のまま。揺れは style.css の tone-wobble
+            className={tone?.wobble ? "tone-wobble" : undefined}
             // 中央に置く。位置を整数にして、半ピクセルずれて画像がにじまないようにする
             style={{
               cursor,
@@ -782,7 +785,14 @@ export function MapView() {
               imageRendering: zoom === 1 ? undefined : "pixelated",
               left: canvasLeft,
               top: canvasTop,
-            }}
+              ...(tone && {
+                filter: `brightness(${tone.bright}%) hue-rotate(${tone.hue}deg) saturate(${tone.sat}%)`,
+                "--tb": `${tone.bright}%`,
+                "--th": `${tone.hue}deg`,
+                "--ts": `${tone.sat}%`,
+                "--tw": `${tone.wobble}deg`,
+              }),
+            } as React.CSSProperties}
             onMouseMove={onMouseMove}
             onMouseDown={onMouseDown}
             onMouseUp={onMouseUp}

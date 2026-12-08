@@ -122,6 +122,7 @@ export type UiEvent =
   | { type: "tradeEnd"; reason: string }
   | { type: "tradeRefused"; reason: string }
   | { type: "fields"; cells: FieldCell[] }
+  | { type: "tone"; bright: number; hue: number; sat: number; wobble: number }
   | { type: "effect"; kind: string; from?: { x: number; y: number }; at: { x: number; y: number }; element?: string; category?: string; wait?: number }
   /** #v6 S。覚えている呪文を cast の番号の順に */
   | { type: "spells"; spells: Spell[] }
@@ -279,6 +280,8 @@ export type MapState = {
   charHp?: Record<number, { hp: number; ag: boolean; merc?: boolean; low?: boolean }>;
   /** 詠唱 (#v6 W cast=。#185)。who が無ければ自分。at は始まった時刻 (performance.timeOrigin + now の ms)、ms は長さ */
   casts?: { who?: number; at: number; ms: number }[];
+  /** 地図の色の調子 (#fx tone)。明るさと彩度は百分率、色相は回す角度、揺れは色相を揺らす幅。無ければそのまま */
+  tone?: { bright: number; hue: number; sat: number; wobble: number };
   /** 場の呪文 (#v6 F) のマス。魔物の呪文の予兆と、当たる所 */
   fields?: FieldCell[];
   /** 攻撃の待ち (#v6 W at=) の始まった時刻と長さ (ms) */

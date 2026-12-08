@@ -371,6 +371,10 @@ fn effect_lines(scene: &str) -> Vec<Vec<u8>> {
             "#v6 F .",
         ],
         "fx-field-end" => &["#v6 F ."],
+        // 地図の色の調子 (#fx tone)。狭間の歪みの浅い階と深い階
+        "fx-tone-30" => &["#fx tone 86 40 115 0"],
+        "fx-tone-90" => &["#fx tone 58 250 170 25"],
+        "fx-tone-end" => &["#fx tone 100 0 100 0"],
         "fx-explode" => &["#v6 E magic 19 12 16 13 fire explode"],
         "fx-chant" => &["#v6 E chant 19 12 19 12 none - 14"],
         "fx-swirl" => &[
