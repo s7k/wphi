@@ -27,6 +27,7 @@ import { MapView } from "./map";
 import { SettingsPanel } from "./SettingsPanel";
 import { capConvs, ulistRequest, partnersKey, privLines, privPartners, upsertConv, usersFromEvent, type User } from "./priv.ts";
 import { PrivPane, type PrivConv } from "./PrivPanel";
+import { HousePanel } from "./HousePanel";
 import { SidePanel, SideRail, StatusView, type SideTab } from "./SidePanel";
 import { CommandPalette } from "./CommandPalette";
 import { on, post } from "./bus.ts";
@@ -156,6 +157,10 @@ export type Tab = {
   bagMessage?: string;
   /** 世界がカバンの画面に出すボタン (#ex-act)。無ければ undefined */
   acts?: Act[];
+  /** 自分の住まいで手入れに置ける地形 (#ex-house on)。住まいの外では undefined */
+  house?: string[];
+  /** 手入れの結果 (#ex-house ok/no) */
+  houseMessage?: string;
   /** 仲間の一覧(#v6 P。自分が先頭)。パーティに入っていなければ空 */
   party?: PartyMember[];
   /** 仲間の発言("名前" > 本文)の行。入力欄の上のパーティのタブで出す */
@@ -1526,6 +1531,8 @@ export function App() {
         case "bag":
         case "bagRefused":
         case "acts":
+        case "housePanel":
+        case "houseResult":
         case "edit": {
           const now = performance.now();
           update(session, (t) => tabEvent(t, ev, now));
@@ -1829,6 +1836,17 @@ export function App() {
                 onClose={() => closeSide(tab.session)}
               />
         );
+      case "house":
+        return (
+          <HousePanel
+            chips={tab.house ?? []}
+            message={tab.houseMessage ?? ""}
+            onSet={(chip, dir) => {
+              update(tab.session, (t) => ({ ...t, houseMessage: "" }));
+              sendLine(tab.session, `#ex-house set ${chip} ${dir}`);
+            }}
+          />
+        );
       case "party":
         return (
           <PartyPanel
@@ -2101,7 +2119,14 @@ export function App() {
         )}
         <SideRail
           open={tab.side ?? null}
-          tabs={tab.items ? ["bag", "status", "party", "priv", "settings"] : ["status", "party", "priv", "settings"]}
+          tabs={[
+            ...(tab.items ? (["bag"] as const) : []),
+            "status",
+            "party",
+            "priv",
+            ...(tab.house ? (["house"] as const) : []),
+            "settings",
+          ]}
           badge={[...(tab.privs.some((c) => c.unread) ? (["priv"] as const) : [])]}
           onToggle={(t) => toggleSide(tab.session, t)}
         />

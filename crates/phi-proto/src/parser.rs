@@ -210,6 +210,16 @@ pub enum Event {
     BagRefused {
         reason: String,
     },
+    /// `#ex-house on 名前…` / `#ex-house off`。持ち主が自分の住まいに居る間、手入れで置ける地形の名前 (空白は _)。
+    /// off と、住まいの外では空 (phidm-v6 の phi_house.rs)
+    HousePanel {
+        chips: Vec<String>,
+    },
+    /// `#ex-house ok` / `#ex-house no 理由`。手入れ (`#ex-house set`) の結果。ok なら reason は空
+    HouseResult {
+        ok: bool,
+        reason: String,
+    },
     /// `#ex-act 名前 文字` 〜 `#ex-act .`。世界 (phi.cls の ACTS) がカバンの画面に出すボタン。
     /// 押すと `act 名前` を送る。空なら出さない
     Acts {
@@ -1284,6 +1294,21 @@ impl Parser {
                 });
             }
             return Vec::new();
+        }
+        if let Some(rest) = text.strip_prefix("#ex-house ") {
+            let mut w = rest.split_whitespace();
+            return match w.next() {
+                Some("on") => vec![Event::HousePanel {
+                    chips: w.map(|s| s.replace('_', " ")).collect(),
+                }],
+                Some("off") => vec![Event::HousePanel { chips: Vec::new() }],
+                Some("ok") => vec![Event::HouseResult { ok: true, reason: String::new() }],
+                Some("no") => vec![Event::HouseResult {
+                    ok: false,
+                    reason: w.next().unwrap_or("").to_string(),
+                }],
+                _ => Vec::new(),
+            };
         }
         if let Some(rest) = text.strip_prefix("#ex-inv ") {
             if rest.trim() == "." {
@@ -2649,5 +2674,17 @@ mod tests {
             }]
         );
         assert_eq!(p.feed(b"#ex-act ."), vec![Event::Acts { acts: vec![] }]);
+    }
+
+    #[test]
+    fn house_panel_and_result() {
+        let mut p = Parser::new();
+        assert_eq!(
+            p.feed(&encoding_rs::SHIFT_JIS.encode("#ex-house on 床 壁 草_地").0),
+            vec![Event::HousePanel { chips: vec!["床".into(), "壁".into(), "草 地".into()] }]
+        );
+        assert_eq!(p.feed(b"#ex-house off"), vec![Event::HousePanel { chips: vec![] }]);
+        assert_eq!(p.feed(b"#ex-house no block"), vec![Event::HouseResult { ok: false, reason: "block".into() }]);
+        assert_eq!(p.feed(b"#ex-house ok"), vec![Event::HouseResult { ok: true, reason: String::new() }]);
     }
 }

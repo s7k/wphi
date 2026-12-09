@@ -36,3 +36,12 @@ test("世界がカバンの画面に出すボタン (#ex-act) を覚え、空な
   assert.deepEqual(tabEvent(tab(), { type: "acts", acts } as UiEvent, 0).acts, acts);
   assert.equal(tabEvent(tab({ acts }), { type: "acts", acts: [] } as UiEvent, 0).acts, undefined);
 });
+
+test("住まいの手入れは自分の住まいに居る間だけで、出たら手入れのタブを閉じる", () => {
+  const t = tabEvent(tab(), { type: "housePanel", chips: ["床", "壁"] } as UiEvent, 0);
+  assert.deepEqual(t.house, ["床", "壁"]);
+  assert.equal(tabEvent({ ...t, side: "house" }, { type: "houseResult", ok: false, reason: "block" } as UiEvent, 0).houseMessage, "その置き方だと、行けない所が出来てしまいます");
+  const out = tabEvent({ ...t, side: "house" }, { type: "housePanel", chips: [] } as UiEvent, 0);
+  assert.equal(out.house, undefined);
+  assert.equal(out.side, null);
+});

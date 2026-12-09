@@ -1,20 +1,21 @@
 // 右端に固定するサイドパネル。カバン・ステータス・パーティ・priv・設定を1枚のパネルのタブで切り替える。
 // 地図の上に浮かべず、地図の欄を狭めて横に置く (v6 の視界は地図の欄の大きさで決まるので、開くと見える範囲が狭まる)。
 // 右端のアイコンの列 (SideRail) は閉じている間も出し、押すとそのタブを開くか閉じる
-import { MessagesSquare, Settings as SettingsIcon, Users, X } from "lucide-react";
+import { House, MessagesSquare, Settings as SettingsIcon, Users, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { ItemIcon } from "./BagPanel";
 import { BAG_ICON, STATUS_ICON } from "./itemIcon.ts";
 import type { CondEvent, MapState, StatusEvent } from "./protocol";
 import { BuffBadges, CondBadges } from "./StatusPanel";
 
-export type SideTab = "bag" | "status" | "party" | "priv" | "settings";
+export type SideTab = "bag" | "status" | "party" | "priv" | "house" | "settings";
 
 const TITLES: Record<SideTab, string> = {
   bag: "カバン",
   status: "ステータス",
   party: "パーティ",
   priv: "priv",
+  house: "住まいの手入れ",
   settings: "設定",
 };
 
@@ -25,6 +26,7 @@ export function SideRail(props: { open: SideTab | null; tabs: SideTab[]; badge: 
     status: <ItemIcon index={STATUS_ICON} size={28} />,
     party: <Users />,
     priv: <MessagesSquare />,
+    house: <House />,
     settings: <SettingsIcon />,
   };
   const keys: Partial<Record<SideTab, string>> = { bag: " (E)" };

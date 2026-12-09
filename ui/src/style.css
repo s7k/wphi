@@ -3267,3 +3267,45 @@ button > svg:only-child {
   color: var(--text-dim);
   cursor: default;
 }
+
+/* 住まいの手入れ (HousePanel.tsx) */
+.house-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px;
+}
+
+.house-help {
+  margin: 0;
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+.house-chips {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.house-chips button.selected {
+  outline: 2px solid currentColor;
+  font-weight: bold;
+}
+
+/* 向きのボタンは十字に並べる */
+.house-dirs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-areas: ". n ." "w . e" ". s .";
+  gap: 6px;
+}
+
+.house-dir-n { grid-area: n; }
+.house-dir-w { grid-area: w; }
+.house-dir-e { grid-area: e; }
+.house-dir-s { grid-area: s; }
+
+.house-message {
+  margin: 0;
+}

@@ -141,6 +141,10 @@ export type UiEvent =
   | { type: "bag"; items: ItemInfo[] }
   /** #ex-inv no。出し入れ出来なかった理由 */
   | { type: "bagRefused"; reason: string }
+  /** #ex-house on/off。自分の住まいで手入れに置ける地形の名前 (住まいの外では空) */
+  | { type: "housePanel"; chips: string[] }
+  /** #ex-house ok/no。手入れの結果 */
+  | { type: "houseResult"; ok: boolean; reason: string }
   /** #ex-act。世界 (phi.cls の ACTS) がカバンの画面に出すボタン。押すと `act 名前` を送る */
   | { type: "acts"; acts: Act[] };
 

@@ -22,6 +22,16 @@ const BAG_REFUSED: Record<string, string> = {
   store: "預かり所のマスでは置けません",
 };
 
+/** #ex-house no の理由 (phidm-v6 の phi_house.rs の set) */
+const HOUSE_REFUSED: Record<string, string> = {
+  owner: "自分の住まいの中でだけ手入れ出来ます",
+  fixed: "外周の壁と入口・出口は変えられません",
+  someone: "誰か居るマスには置けません",
+  item: "物のあるマスには置けません",
+  block: "その置き方だと、行けない所が出来てしまいます",
+  bad: "手入れの指定が違います",
+};
+
 /** ev を受けた後のタブ。タブを書き換えない出来事なら t をそのまま返す。now は performance.now() */
 export function tabEvent(t: Tab, ev: UiEvent, now: number): Tab {
   switch (ev.type) {
@@ -78,6 +88,16 @@ export function tabEvent(t: Tab, ev: UiEvent, now: number): Tab {
       return { ...t, acts: ev.acts.length ? ev.acts : undefined };
     case "bagRefused":
       return { ...t, bagMessage: BAG_REFUSED[ev.reason] ?? `出し入れ出来ません(${ev.reason})` };
+    case "housePanel":
+      // 住まいを出たら手入れのタブを閉じる
+      return {
+        ...t,
+        house: ev.chips.length ? ev.chips : undefined,
+        houseMessage: "",
+        ...(!ev.chips.length && t.side === "house" && { side: null }),
+      };
+    case "houseResult":
+      return { ...t, houseMessage: ev.ok ? "置きました" : (HOUSE_REFUSED[ev.reason] ?? `置けません(${ev.reason})`) };
     case "edit":
       // #m-edit で看板エディタを開き、#. で閉じる。#s-edit は Philly も何もしない(入力欄で答える)
       if (ev.mode === "multi") return { ...t, board: true };

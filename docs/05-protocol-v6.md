@@ -114,6 +114,7 @@ UI は前の地図のまま描く。
 | `#v6 I` 〜 `#v6 I .` | `Items` | App.tsx の `items` (6) |
 | `#ex-inv I` 〜 `#ex-inv .` | `Bag` | App.tsx の `bag` (6) |
 | `#ex-inv no` | `BagRefused` | App.tsx の `bagMessage` (6) |
+| `#ex-house on`、`#ex-house off`、`#ex-house ok`、`#ex-house no` | `HousePanel`、`HouseResult` | 住まいの手入れのタブ (HousePanel.tsx)。持ち主が自分の住まいに居る間だけタブを出し、地形を選んで向きのボタンで `#ex-house set 番号 向き` を送る (phidm-v6 の phi_house.rs) |
 | `#v6 P` 〜 `#v6 P .` | `Party` | App.tsx の `party` と PartyPanel.tsx (10) |
 | `#v6 D` | `Notice` の `mapset_define` (枠 1〜15) | App.tsx の `pendingMapsets` (4.3) |
 | `#ex-eagleeye` | `EagleEye` | eagleeye.tsx (4.6) |
