@@ -1302,7 +1302,10 @@ impl Parser {
                     chips: w.map(|s| s.replace('_', " ")).collect(),
                 }],
                 Some("off") => vec![Event::HousePanel { chips: Vec::new() }],
-                Some("ok") => vec![Event::HouseResult { ok: true, reason: String::new() }],
+                Some("ok") => vec![Event::HouseResult {
+                    ok: true,
+                    reason: String::new(),
+                }],
                 Some("no") => vec![Event::HouseResult {
                     ok: false,
                     reason: w.next().unwrap_or("").to_string(),
@@ -2681,10 +2684,24 @@ mod tests {
         let mut p = Parser::new();
         assert_eq!(
             p.feed(&encoding_rs::SHIFT_JIS.encode("#ex-house on 床 壁 草_地").0),
-            vec![Event::HousePanel { chips: vec!["床".into(), "壁".into(), "草 地".into()] }]
+            vec![Event::HousePanel {
+                chips: vec!["床".into(), "壁".into(), "草 地".into()]
+            }]
         );
         assert_eq!(p.feed(b"#ex-house off"), vec![Event::HousePanel { chips: vec![] }]);
-        assert_eq!(p.feed(b"#ex-house no block"), vec![Event::HouseResult { ok: false, reason: "block".into() }]);
-        assert_eq!(p.feed(b"#ex-house ok"), vec![Event::HouseResult { ok: true, reason: String::new() }]);
+        assert_eq!(
+            p.feed(b"#ex-house no block"),
+            vec![Event::HouseResult {
+                ok: false,
+                reason: "block".into()
+            }]
+        );
+        assert_eq!(
+            p.feed(b"#ex-house ok"),
+            vec![Event::HouseResult {
+                ok: true,
+                reason: String::new()
+            }]
+        );
     }
 }
