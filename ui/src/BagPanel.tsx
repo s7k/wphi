@@ -528,11 +528,11 @@ export function BagPanel(props: {
               <>
                 {/* 手持ちの物と同じ並び (使う・装備・出し入れ・置く)。捨てるは押し間違えない様に別の行にする */}
                 <div className="bag-actions">
-                  {/* 手持ちの空いた枠へ出してから使う・装備する。空きが無ければ押せない */}
+                  {/* 手持ちの空いた枠へ出してから使う・装備する。空きが無ければ、DM が装備していない最後の物とカバンで入れ替える
+                      (phidm-v6 の phi_items.rs の take_out。古い DM は断り、#ex-inv no hand が出る) */}
                   <button
                     type="button"
-                    disabled={!free}
-                    title={free ? undefined : "手持ちに空きがありません"}
+                    title={free ? undefined : "手持ちが一杯なので、装備していない最後の物をカバンへ移して使います"}
                     onClick={() => {
                       props.onUse(sel.i);
                       setSel(null);
@@ -542,8 +542,7 @@ export function BagPanel(props: {
                   </button>
                   <button
                     type="button"
-                    disabled={!free}
-                    title={free ? undefined : "手持ちに空きがありません"}
+                    title={free ? undefined : "手持ちが一杯なので、装備していない最後の物をカバンへ移して装備します"}
                     onClick={() => {
                       props.onEquip(sel.i);
                       setSel(null);
