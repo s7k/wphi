@@ -41,7 +41,16 @@ export function InputEditor(props: {
     setLoudAll(false);
     if (props.party?.mode) props.onPartyMode(false);
   };
-  // 連続送信を 100ms 空ける(Philly の SendFromInputEdit)
+  // 繋いだ時は入力欄でなくログにフォーカスを置き、すぐ歩ける様にする (利用者の要望。入力欄へは Tab で移る)。
+  // 前は入力欄が autoFocus で、起動するとチャット欄に文字が入る状態になっていた
+  useEffect(() => {
+    requestAnimationFrame(() => {
+      const a = document.activeElement;
+      if (!a || a === document.body || a.classList.contains("input-line"))
+        document.querySelector<HTMLElement>(".log-area .log-shown .phi-log")?.focus();
+    });
+  }, [props.session]);
+    // 連続送信を 100ms 空ける(Philly の SendFromInputEdit)
   const lastSend = useRef(0);
 
   function send(ta: HTMLTextAreaElement, ctrl: boolean) {
@@ -195,7 +204,6 @@ export function InputEditor(props: {
         rows={2}
         spellCheck={false}
         placeholder={props.party?.mode ? "仲間だけに発言" : area ? "同じ区域の全員に発言" : allTab ? "全部のタブのキャラで発言" : undefined}
-        autoFocus
       />
       </div>
     </div>
