@@ -41,4 +41,8 @@ await page.evaluate(() => window.guideEffect("fx-tone-90"));
 await page.waitForTimeout(400);
 await page.screenshot({ path: `${out}/tone-90.png`, clip });
 await page.evaluate(() => window.guideEffect("fx-tone-end"));
+// 選択肢の枠の上に、直前のログ (問いの文) を出す
+await page.evaluate(() => window.guideEffect("ask"));
+await page.waitForTimeout(500);
+await page.screenshot({ path: `${out}/ask.png` });
 await browser.close();

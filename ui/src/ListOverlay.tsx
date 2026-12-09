@@ -25,6 +25,14 @@ export function ListOverlay(props: {
   }, [l.lines.length]);
   return (
     <div className="list-overlay">
+      {/* 何を選ぶのか(問いの文)。リストがログを隠して元の文が読めない、と指摘があった */}
+      {!!l.context?.length && (
+        <div className="list-context">
+          {l.context.map((c, i) => (
+            <p key={i}>{stripTags(c)}</p>
+          ))}
+        </div>
+      )}
       <ul ref={ul}>
         {l.lines.map((line, i) => (
           <li

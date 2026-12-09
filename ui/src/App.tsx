@@ -358,6 +358,8 @@ export function App() {
   const transferAsks = useRef(new Map<number, AbortController>());
   /** 直近の 2 行 (タグ付きの生の行)。#more の前の「名前 (日付)」と区切りの線から、看板を書いた人を取る */
   const recentLines = useRef(new Map<number, string[]>());
+  /** リストの枠の上に出す、直前のログの 3 行 */
+  const beforeList = useRef(new Map<number, string[]>());
   /** 魔法の列の呪文を、今の番号で唱える。先頭以外なら、番号が入れ替わる (#v6 S が届く) まで次を押させない */
   const castSpell = (session: number, spell: Spell) => {
     const tab = tabOf(session);
@@ -1427,6 +1429,7 @@ export function App() {
             if (KICKED_LINE.test(plain)) kicked.current.add(session);
           }
           recentLines.current.set(session, [...(recentLines.current.get(session) ?? []), ev.raw ?? ""].slice(-2));
+          beforeList.current.set(session, [...(beforeList.current.get(session) ?? []), ev.raw ?? ""].slice(-3));
           signLine(signReads.current.get(session), ev.html);
           notifyTalk(session, ev.channel, ev.html, !!ev.noFlash);
           if (ev.channel === "priv" && ev.from) addPriv(session, ev.from, ev.html);
@@ -1583,7 +1586,12 @@ export function App() {
               walkHalted.current = true;
               trace("walk stop list");
             }
-            update(session, (t) => ({ ...t, list: r }));
+            update(session, (t) => {
+              // 続きのページなら、初めのページで取った直前の行をそのまま使う
+              const prev = t.list;
+              const context = prev && prev.start === r.start ? prev.context : (beforeList.current.get(session) ?? []).filter((l) => stripTags(l).trim());
+              return { ...t, list: { ...r, context } };
+            });
             onMapEvent(session, { ...ev, lines: r.lines });
             // 入力欄から打った命令でリストが出たら、ログへ移ってキーをリストの操作にする。
             // 入力欄のままだと番号が欄に入り、Enter で前の命令をもう一度送った。入力欄へは Tab で戻れる
@@ -1745,6 +1753,7 @@ export function App() {
     transferAsks.current.delete(session);
     follower.forget(session);
     recentLines.current.delete(session);
+    beforeList.current.delete(session);
     castUntil.current.delete(session);
     auto.forget(session);
     const wait = ulistWaits.current.get(session);

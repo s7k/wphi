@@ -14,6 +14,8 @@ export type ListState = {
   start: number;
   /** 続きのページを頼んで、届くのを待っている。待つ間は 9 を受け付けない(Philly の More を落とす) */
   waiting?: boolean;
+  /** リストの直前に届いたログの行(タグ付き)。リストがログを隠すので、何を選ぶのかを枠の上に出す(WPHI で足した) */
+  context?: string[];
 };
 
 /** 届いたページからリストを作る。ずれは先頭の行の最初の数(Philly の AddList は /\d+/ で番号を取る) */

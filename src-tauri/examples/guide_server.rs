@@ -371,6 +371,15 @@ fn effect_lines(scene: &str) -> Vec<Vec<u8>> {
             "#v6 F .",
         ],
         "fx-field-end" => &["#v6 F ."],
+        // 選択肢 (phidm-v6 の dm.ask)。問いの文の直後に #list で番号付きの選択肢が届く
+        "ask" => &[
+            "Kotone > 今日はいい天気ですね",
+            "村長 > 森の狼が畑を荒らしておる. 退治してくれんか?",
+            "#list",
+            "[ 1] 引き受ける",
+            "[ 2] 断る",
+            "#end-list",
+        ],
         // 地図の色の調子 (#fx tone)。狭間の歪みの浅い階と深い階
         "fx-tone-30" => &["#fx tone 86 40 115 0"],
         "fx-tone-90" => &["#fx tone 58 250 170 25"],
