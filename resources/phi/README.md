@@ -10,7 +10,7 @@ Philly フォルダを持たない利用者の為に、アプリへ同梱する�
 |---|---|---|
 | `chara/*.bmp`(`sushi_*`・`alnes_*`・`wphi_*` を除く) | phi-client-web の `assets/chara/*.png` を `tools/png2phibmp` で teal カラーキーの BMP に戻したもの | PCGL(Phi Charactor Graphics License)。全文は `PCGL.txt`(原本、cp932)と `PCGL.utf8.txt`(UTF-8 に変換した閲覧用) |
 | `chara/sushi_*.bmp` | phi-client-web の `tools/sushi_gra/gen.py` で描き起こした絵 | MIT。PCGL の対象外 |
-| `chara/alnes_*.bmp` | このリポジトリで描き起こした絵 (Alnes の世界の採取の場、羊、依頼の掲示板、台座の聖剣、駱駝、蠍、住まいの家具) | MIT。PCGL の対象外 |
+| `chara/alnes_*.bmp` | このリポジトリで描き起こした絵 (Alnes の世界の採取の場、羊、依頼の掲示板、台座の聖剣、駱駝、蠍) | MIT。PCGL の対象外 |
 | `chara/wphi_sparkle.bmp` | WPHI で描いた絵 (魔法の演出の既定グラ。`tools/defaultAssets.py`) | MIT。PCGL の対象外 |
 | `chara/*.parts.png` | 同じ名前の `chara/*.bmp` の部位の塗り分け (髪、鎧、武器、虹彩)。`tools/partsMask.py` で下書きを作った。WPHI が色違いを作る時に使う (`src-tauri/src/recolor.rs`) | 元の絵と同じ PCGL (PCGL d項。元の絵から作った物) |
 | `ui/src/pcglItems.png` (このフォルダの外) | phi-client-web の `assets/items/items.png` をそのまま複写。床に落ちている物の絵 | PCGL |
