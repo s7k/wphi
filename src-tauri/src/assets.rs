@@ -106,9 +106,13 @@ impl Assets {
                 self.chara(q("name"), q("gra"), q("code").parse().unwrap_or(0x01))?,
                 |i| colorkey(i, TEAL),
             ),
-            "chip" => (self.chip(q("mapset"))?, mask_h),
+            "chip" => (self.chip(chip_band(q("mapset")).0)?, mask_h),
             _ => return None,
         };
+        // `名前@段` のマップセットは、縦に積んだ 1 枚 (chip/<名前>.bmp) の段 (高さ 96) を使う
+        let band = (kind == "chip" && !rel.eq_ignore_ascii_case("DefaultChip.bmp"))
+            .then(|| chip_band(q("mapset")).1)
+            .flatten();
         // 色違い (rc、src/recolor.rs)。塗り分け chara/<グラ>.parts.png がある絵だけ。変換済みは元のファイルと rc の組で覚える
         let rc = q("rc");
         let mask = (kind == "chara" && !rc.is_empty())
@@ -117,6 +121,8 @@ impl Assets {
             .and_then(|m| image::load_from_memory_with_format(&self.read(&m)?, ImageFormat::Png).ok());
         let id = if mask.is_some() {
             format!("{rel}?{rc}")
+        } else if let Some(b) = band {
+            format!("{rel}@{b}")
         } else {
             rel.clone()
         };
@@ -127,6 +133,13 @@ impl Assets {
             None => {
                 let mut png = Vec::new();
                 let mut img = convert(&self.open(&rel)?);
+                if let Some(b) = band {
+                    let y = b * CHIP_SET_H;
+                    if y + CHIP_SET_H > img.height() {
+                        return None;
+                    }
+                    img = image::imageops::crop_imm(&img, 0, y, img.width(), CHIP_SET_H).to_image();
+                }
                 if let Some(mask) = &mask {
                     crate::recolor::apply(&mut img, &mask.to_rgba8(), rc);
                 }
@@ -310,6 +323,18 @@ fn colorkey(img: &image::DynamicImage, key: [u8; 3]) -> RgbaImage {
 }
 
 /// 左半分が画像、右半分がマスク(マップチップ)。
+/// マップチップ 1 組の高さ (32x48 のチップの 2 段)
+const CHIP_SET_H: u32 = 96;
+
+/// マップセットの名前を、ファイルの名前と段に分ける (`AlnesHouse@2` → (`AlnesHouse`, Some(2)))。
+/// 住まいの室内と室外の絵の組を、縦に積んだ 1 枚で持つ為 (resources/phi/README.md)
+fn chip_band(mapset: &str) -> (&str, Option<u32>) {
+    match mapset.rsplit_once('@').map(|(n, b)| (n, b.parse().ok())) {
+        Some((n, Some(b))) => (n, Some(b)),
+        _ => (mapset, None),
+    }
+}
+
 fn mask_h(img: &image::DynamicImage) -> RgbaImage {
     let rgb = img.to_rgb8();
     let (w, h) = (rgb.width() / 2, rgb.height());
@@ -354,6 +379,14 @@ mod tests {
         assert_eq!(chip.dimensions(), (512, 96));
         // 透明と不透明の両方がある
         assert!(chip.pixels().any(|p| p.0[3] == 0) && chip.pixels().any(|p| p.0[3] == 255));
+        // 住まいのマップチップは、同梱の 1 枚 (chip/AlnesHouse.bmp) の段を使う
+        let inside = decode(&a.get("chip", &query(&[("mapset", "AlnesHouse@0")])).unwrap());
+        let outside = decode(&a.get("chip", &query(&[("mapset", "AlnesHouse@2")])).unwrap());
+        assert_eq!(inside.dimensions(), (512, 96));
+        assert_ne!(inside, chip);
+        assert_ne!(inside, outside);
+        // 無い段は描かない
+        assert!(a.get("chip", &query(&[("mapset", "AlnesHouse@3")])).is_none());
     }
 
     #[test]
