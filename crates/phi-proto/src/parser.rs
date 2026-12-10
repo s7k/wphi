@@ -82,6 +82,10 @@ pub enum Event {
     Marks {
         marks: Vec<Mark>,
     },
+    /// `#v6 N 列 行 i 名前` / `#v6 N 列 行 b 題` 〜 `#v6 N .`。視界の床の品の名前と看板の題。空なら無い
+    Names {
+        names: Vec<CellName>,
+    },
     /// `#v6 Y ask C%04x 名前`。取引の申し込みを受けた (#192)
     TradeAsk {
         id: u32,
@@ -234,6 +238,15 @@ pub struct Act {
     pub name: String,
     /// ボタンの文字
     pub label: String,
+}
+
+/// 視界のマスの床の品か看板 1 つ (`#v6 N`)。x と y は `#v6 O` と同じ視界の座標。board なら看板の題
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct CellName {
+    pub x: u32,
+    pub y: u32,
+    pub board: bool,
+    pub name: String,
 }
 
 /// 目印 1 つ (`#v6 L` の欄)。自分からの差 (東と南が正)
@@ -972,6 +985,8 @@ pub struct Parser {
     speech: Option<String>,
     /// `#v6 L`・`#v6 Y`・`#v6 Q` で受けている途中の物
     marks: Vec<Mark>,
+    /// `#v6 N` で受けている途中の床の品と看板
+    names: Vec<CellName>,
     trade: Option<(u32, String, TradeSide, TradeSide)>,
     quests: Vec<Quest>,
     /// `#v6 V` で受けている途中の色違いの決まり
@@ -1401,6 +1416,29 @@ impl Parser {
                     name: name.trim().to_string(),
                     dx,
                     dy,
+                });
+            }
+            return Vec::new();
+        }
+        if let Some(rest) = text.strip_prefix("#v6 N ") {
+            if rest.trim() == "." {
+                return vec![Event::Names {
+                    names: std::mem::take(&mut self.names),
+                }];
+            }
+            let mut f = rest.splitn(4, ' ');
+            if let (Some(x), Some(y), Some(k @ ("i" | "b")), name) = (
+                f.next().and_then(|v| v.parse().ok()),
+                f.next().and_then(|v| v.parse().ok()),
+                f.next(),
+                f.next().unwrap_or(""),
+            ) && self.names.len() < MAX_LIST_LINES
+            {
+                self.names.push(CellName {
+                    x,
+                    y,
+                    board: k == "b",
+                    name: name.trim().to_string(),
                 });
             }
             return Vec::new();
@@ -2443,6 +2481,12 @@ mod tests {
         p.feed(b"#v6 L Inn\tdx=3\tdy=-2");
         assert!(
             matches!(&p.feed(b"#v6 L .")[..], [Event::Marks { marks }] if marks[0] == Mark { name: "Inn".into(), dx: 3, dy: -2 })
+        );
+        p.feed(b"#v6 N 04 03 i Nuts");
+        p.feed(b"#v6 N 05 03 b Hello world");
+        p.feed(b"#v6 N bad");
+        assert!(
+            matches!(&p.feed(b"#v6 N .")[..], [Event::Names { names }] if names.len() == 2 && names[0] == CellName { x: 4, y: 3, board: false, name: "Nuts".into() } && names[1].board && names[1].name == "Hello world")
         );
         p.feed(b"#v6 Q 1\ttitle=Wolf\ttext=3/5");
         p.feed(b"#v6 Q 2\tkind=main\ttitle=Well\ttext=Go");

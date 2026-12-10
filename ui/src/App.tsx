@@ -1112,6 +1112,9 @@ export function App() {
       case "marks":
         s.marks = ev.marks;
         break;
+      case "names":
+        s.names = ev.names;
+        break;
       case "fields":
         s.fields = ev.cells;
         break;

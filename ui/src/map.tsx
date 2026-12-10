@@ -276,8 +276,20 @@ export function MapView() {
     lastTurn.current = `${to}:${now}`;
     sendLine(state.session, `turn ${to}`);
   };
+  // マウスを重ねたマスの床の品の名前と看板の題 (#v6 N)
+  const [hover, setHover] = useState<{ x: number; y: number; left: number; top: number } | null>(null);
+  const hoverAt = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = Math.floor((e.clientX - r.left) / zoom / CHIP_SIZE);
+    const y = Math.floor(((e.clientY - r.top) / zoom - MAP_TOP) / CHIP_SIZE);
+    if (!state?.names?.some((c) => c.x === x && c.y === y)) return setHover(null);
+    const area = mapArea.current!.getBoundingClientRect();
+    setHover({ x, y, left: e.clientX - area.left + 12, top: e.clientY - area.top + 16 });
+  };
+  const hoverNames = hover ? (state?.names ?? []).filter((c) => c.x === hover.x && c.y === hover.y) : [];
   const onMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     pointer.current = { x: e.clientX, y: e.clientY, shiftOrCtrl: e.shiftKey || e.ctrlKey };
+    hoverAt(e);
     turnTo(e);
     const d = dirAt(e);
     // スキンのカーソル。読めなければ CSS の矢印のカーソル
@@ -352,6 +364,7 @@ export function MapView() {
     mouseDown.current = false;
   };
   const onMouseLeave = () => {
+    setHover(null);
     mouseDown.current = false;
     pointer.current = null;
   };
@@ -819,6 +832,15 @@ export function MapView() {
           )}
           {hpBars}
           {castBars}
+          {hoverNames.length > 0 && hover && (
+            <div className="cell-tip" style={{ left: hover.left, top: hover.top }}>
+              {hoverNames.map((c, i) => (
+                <div key={i} className={c.board ? "cell-tip-board" : undefined}>
+                  {c.board ? `看板「${stripTags(c.name)}」` : stripTags(c.name)}
+                </div>
+              ))}
+            </div>
+          )}
           {charMenu && state && (
             <div className="char-menu" style={{ left: charMenu.left, top: charMenu.top }} onMouseDown={(e) => e.stopPropagation()}>
               <div className="char-menu-name">{charMenu.name}</div>

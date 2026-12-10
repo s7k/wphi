@@ -116,6 +116,7 @@ export type UiEvent =
   | { type: "shop"; items: FloorItem[] }
   | { type: "talkWords"; words: TalkWord[] }
   | { type: "marks"; marks: { name: string; dx: number; dy: number }[] }
+  | { type: "names"; names: CellName[] }
   | { type: "quests"; quests: Quest[] }
   | { type: "tradeAsk"; id: number; name: string }
   | { type: "trade"; id: number; name: string; me: TradeSide; you: TradeSide }
@@ -186,6 +187,8 @@ export type CharAction = { action: "priv" | "pay" | "talk" | "trade"; name: stri
 
 /** 持ち物 1 個(phi_dm の docs/dev/protocol-v6.md の「呪文・持ち物・カバン」) */
 /** 足元の物 1 つ (#ex-inv F。#189)。番号は get の一覧と #ex-inv pick と同じ数え方。お金は gp だけ */
+/** 視界のマスの床の品か看板 (#v6 N)。x と y は #v6 O と同じ視界の座標。board なら看板の題 */
+export type CellName = { x: number; y: number; board: boolean; name: string };
 export type FloorItem = { no: number; gp?: number; item?: ItemInfo };
 /** NPC に言える言葉 (#v6 K。#188)。menu はスイッチのメニューの選択 */
 export type TalkWord = { word: string; menu: boolean };
@@ -277,6 +280,8 @@ export type MapState = {
   partyPos?: { name: string; dx: number; dy: number }[];
   /** GM が置いた自分の階の目印までの差 (#v6 L。#191)。地図の端に矢印で出す */
   marks?: { name: string; dx: number; dy: number }[];
+  /** 視界の床の品の名前と看板の題 (#v6 N)。マウスを重ねたマスの物を地図に出す */
+  names?: CellName[];
   /** 対象 (#183) のキャラの番号と、自動攻撃中か。地図が対象を枠で囲む */
   target?: number;
   autoAttack?: boolean;
