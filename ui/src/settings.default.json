@@ -17,6 +17,7 @@
   "altGWord": "",
   "soundPlay": true,
   "logSaveHtml": true,
+  "logAutoSave": false,
   "logDispTime": true,
   "taskBarFlash": true,
   "logFontName": "",

@@ -21,6 +21,8 @@ pub struct Settings {
     pub sound_play: bool,
     /// ログを HTML で保存する。off ならテキスト([Log] LogSaveHtml)
     pub log_save_html: bool,
+    /// 接続した時にログの自動保存を始める([Log] LogAutoSave)。タブごとの入り切りはログ欄のメニューで変えられる
+    pub log_auto_save: bool,
     /// ログの行頭に時刻を出す([Log] LogDispTime)。保存するログには、off でも時刻を入れる
     pub log_disp_time: bool,
     /// 発言と priv でタスクバーを点滅させる([TaskBarFlash] Enabled)
@@ -84,6 +86,7 @@ impl Default for Settings {
             alt_g_word: String::new(),
             sound_play: true,
             log_save_html: true,
+            log_auto_save: false,
             log_disp_time: true,
             task_bar_flash: true,
             log_font_name: String::new(),
@@ -143,6 +146,9 @@ impl Settings {
         }
         if let Some(v) = get("Log", "LogSaveHtml") {
             self.log_save_html = on(v);
+        }
+        if let Some(v) = get("Log", "LogAutoSave") {
+            self.log_auto_save = on(v);
         }
         if let Some(v) = get("Sound", "SoundPlay") {
             self.sound_play = on(v);

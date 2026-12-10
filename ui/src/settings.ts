@@ -11,6 +11,8 @@ export type Settings = {
   soundPlay: boolean;
   /** ログを HTML で保存する。off ならテキスト */
   logSaveHtml: boolean;
+  /** 接続した時にログの自動保存を始める(LogAutoSave)。タブごとの入り切りはログ欄のメニュー */
+  logAutoSave: boolean;
   /** ログの行頭に時刻を出す(LogDispTime)。保存するログには off でも入れる */
   logDispTime: boolean;
   /** 発言と priv でタスクバーを点滅させる([TaskBarFlash] Enabled) */

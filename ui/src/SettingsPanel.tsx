@@ -176,6 +176,10 @@ export function SettingsPanel(props: { settings: Settings; onSaved: (s: Settings
         <fieldset className="settings-group" data-group="ログ">
           <legend>ログ</legend>
           <label>
+            <input type="checkbox" checked={s.logAutoSave} onChange={(e) => set("logAutoSave", e.target.checked)} />
+            接続した時にログの自動保存を始める(タブごとの入り切りはログ欄の右クリックのメニュー)
+          </label>
+          <label>
             <input type="checkbox" checked={s.logSaveHtml} onChange={(e) => set("logSaveHtml", e.target.checked)} />
             ログを HTML で保存する(オフならテキスト)
           </label>

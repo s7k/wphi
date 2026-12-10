@@ -1673,7 +1673,8 @@ export function App() {
         users: [],
         privs: [],
         partyLines: [],
-        logSave: false,
+        // 設定で「接続した時にログの自動保存を始める」なら、保存した状態で開く (前は毎回切れた状態で始まった)
+        logSave: settingsRef.current.logAutoSave,
         unread: false,
         hurt: false,
       },
