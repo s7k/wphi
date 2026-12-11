@@ -2232,7 +2232,9 @@ mod tests {
         let [Event::Map(a)] = &full[..] else { panic!("{full:?}") };
         assert!(p.feed(b"#v6 C").is_empty());
         let delta = p.feed(b"#v6 .");
-        let [Event::Map(b)] = &delta[..] else { panic!("{delta:?}") };
+        let [Event::Map(b)] = &delta[..] else {
+            panic!("{delta:?}")
+        };
         assert_eq!(a.cells, b.cells);
         assert_eq!(a.width, b.width);
         // 丸ごと届く前の C は地図にしない
