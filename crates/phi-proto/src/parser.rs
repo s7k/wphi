@@ -975,6 +975,10 @@ pub struct Parser {
     v6_blocked: Vec<(usize, usize)>,
     /// `#v6 A` で届いたマスのマップセットの枠 (行, 列, 枠)。`#v6 .` で地図のマスに写す
     v6_sets: Vec<(usize, usize, u8)>,
+    /// 最後に丸ごと届いた地図のマス (枠を写した後、通れない印を付ける前)。`#v6 C` (物だけの送り直し) の時に使い回す
+    v6_last_cells: Option<Vec<Cell>>,
+    /// `#v6 C` を受けた。次の `#v6 .` で v6_last_cells と届いた物で地図にする
+    v6_delta: bool,
     /// `#ex-inv F` で受けている途中の足元の物
     floor: Vec<FloorItem>,
     /// `#v6 B` で受けている途中の売り場の品 (#187)
@@ -1391,6 +1395,16 @@ impl Parser {
             return Vec::new();
         }
         if text.trim_end() == "#ex-switch fx=1" {
+            return Vec::new();
+        }
+        // 物だけの送り直し (#v6 C) の申告の返事。読み捨てる
+        if text.trim_end().starts_with("#ex-switch v6-delta=") {
+            return Vec::new();
+        }
+        // 物だけの送り直し (#v6 C)。地形と向きは前の #v6 M の物のまま、続く #v6 X と #v6 O と #v6 . で地図にする
+        if text.trim_end() == "#v6 C" {
+            self.v6_delta = true;
+            self.v6_blocked.clear();
             return Vec::new();
         }
         if text.trim_end() == "#ex-switch move=diag" {
@@ -1963,22 +1977,39 @@ impl Parser {
 
     /// `#v6 .`。行が揃っていなければ地図を返さず、UI は前の地図のまま描く
     fn finish_v6(&mut self) -> Vec<Event> {
-        let rows = std::mem::take(&mut self.v6_rows);
         let (w, h) = self.v6_size;
+        if std::mem::take(&mut self.v6_delta) {
+            let Some(mut cells) = self.v6_last_cells.clone() else {
+                // 丸ごと届く前の C は捨てる (地形が無い)
+                self.v6_blocked.clear();
+                self.chara_clear_pending = true;
+                return Vec::new();
+            };
+            // 通れない印 (#v6 X) は C の後にも届くので、毎回付け直す
+            for (y, x) in std::mem::take(&mut self.v6_blocked) {
+                if let Some(c) = cells.get_mut(y * w as usize + x) {
+                    c.blocked = true;
+                }
+            }
+            return vec![Event::Map(self.build_map(w, h, cells, true))];
+        }
+        let rows = std::mem::take(&mut self.v6_rows);
         if rows.is_empty() || rows.iter().any(Option::is_none) {
             self.chara_clear_pending = true;
             self.abs_pos = None;
             return Vec::new();
         }
         let mut cells: Vec<Cell> = rows.into_iter().flatten().flatten().collect();
-        for (y, x) in std::mem::take(&mut self.v6_blocked) {
-            if let Some(c) = cells.get_mut(y * w as usize + x) {
-                c.blocked = true;
-            }
-        }
         for (y, x, set) in std::mem::take(&mut self.v6_sets) {
             if let Some(c) = cells.get_mut(y * w as usize + x) {
                 c.set = Some(set);
+            }
+        }
+        // C で使い回すのは、通れない印を付ける前の地形 (印は C の後にも届き直す)
+        self.v6_last_cells = Some(cells.clone());
+        for (y, x) in std::mem::take(&mut self.v6_blocked) {
+            if let Some(c) = cells.get_mut(y * w as usize + x) {
+                c.blocked = true;
             }
         }
         vec![Event::Map(self.build_map(w, h, cells, true))]
@@ -2191,6 +2222,28 @@ mod tests {
     }
 
     /// `#v6 A` の枠はマスの set になり、0 のマスと次の地図では消える。`#v6 D` は枠の番号をそのまま返す
+    #[test]
+    fn v6_delta_reuses_last_terrain() {
+        // 物だけの送り直し (#v6 C)。前に丸ごと届いた地形のまま、物だけが新しくなる
+        let mut p = Parser::default();
+        p.feed(b"#v6 M N 0000abcd 2 1");
+        p.feed(b"#v6 R 00 ##::");
+        let full = p.feed(b"#v6 .");
+        let [Event::Map(a)] = &full[..] else { panic!("{full:?}") };
+        assert!(p.feed(b"#v6 C").is_empty());
+        let delta = p.feed(b"#v6 .");
+        let [Event::Map(b)] = &delta[..] else {
+            panic!("{delta:?}")
+        };
+        assert_eq!(a.cells, b.cells);
+        assert_eq!(a.width, b.width);
+        // 丸ごと届く前の C は地図にしない
+        let mut q = Parser::default();
+        q.feed(b"#v6 C");
+        assert!(q.feed(b"#v6 .").is_empty());
+        assert!(q.feed(b"#ex-switch v6-delta=1").is_empty());
+    }
+
     #[test]
     fn v6_mapset_slots() {
         let mut p = Parser::new();
