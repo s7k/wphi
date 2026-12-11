@@ -119,6 +119,8 @@ fn login_lines(id: Option<&str>, view: Option<(u8, u8)>) -> Vec<String> {
             "#ex-switch move=diag".into(),
             // DM 演出 (#fx)。WPHI は地図の色の調子 (#fx tone) だけを使う。サーバは転送の度に申告を消すので、ここで毎回送る
             "#ex-switch fx=1".into(),
+            // 地形が変わっていなければ、物だけを送り直してもらう (#v6 C)。知らないサーバは読み捨てる
+            "#ex-switch v6-delta=1".into(),
             // v6 のサーバは返事の行の後ろから deflate で送る(phi_dm の docs/dev/protocol-v6.md の「通信の圧縮」)。他のサーバは読み捨てる。
             // 返事の後からサーバの行が変わるので、最後に送る
             "#ex-switch compress=deflate".into(),
