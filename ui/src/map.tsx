@@ -79,6 +79,26 @@ const BUMP_MS = 120;
 /** v6 で求められるマス数の上限。行番号と座標が 10 進 2 桁の為(phi_dm の docs/dev/protocol-v6.md)。外周の2マスを含む */
 const V6_MAX = 99;
 
+/** 色の調子を掛けたチップの一枚絵。絵ごとに最後の調子の 1 枚だけを取っておく (調子が変わった時だけ作り直す) */
+const tintCache = new WeakMap<HTMLImageElement, { filter: string; canvas: HTMLCanvasElement }>();
+function tint(img: HTMLImageElement | null | undefined, filter: string): HTMLImageElement | null | undefined {
+  if (!img || !img.complete || img.naturalWidth === 0) return img;
+  let t = tintCache.get(img);
+  if (!t || t.filter !== filter) {
+    const canvas = t?.canvas ?? document.createElement("canvas");
+    if (canvas.width !== img.naturalWidth || canvas.height !== img.naturalHeight) [canvas.width, canvas.height] = [img.naturalWidth, img.naturalHeight];
+    const c = canvas.getContext("2d")!;
+    c.clearRect(0, 0, canvas.width, canvas.height);
+    c.filter = filter;
+    c.drawImage(img, 0, 0);
+    c.filter = "none";
+    t = { filter, canvas };
+    tintCache.set(img, t);
+  }
+  // drawMap は drawImage に渡すだけなので、canvas を絵として渡す
+  return t.canvas as unknown as HTMLImageElement;
+}
+
 export function MapView() {
   const [state, setState] = useState<MapState | null>(null);
   const [frame, setFrame] = useState(0);
@@ -498,22 +518,25 @@ export function MapView() {
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, ctx.canvas.width, MAP_TOP);
     ctx.translate(0, MAP_TOP);
+    // 地図の色の調子 (#fx tone)。地形と床の品にだけ掛け、キャラと上に重ねる名前は元の色のまま。
+    // 揺れは描き直す度 (動きの切り替えの 0.5 秒おき) に、6 秒で一往復する色相のずれを足す
+    const tone = state.tone;
+    const wob = tone?.wobble ? tone.wobble * Math.sin((performance.now() / 6000) * 2 * Math.PI) : 0;
+    const filter = tone ? `brightness(${tone.bright}%) hue-rotate(${tone.hue + wob}deg) saturate(${tone.sat}%)` : undefined;
+    // 色の調子はチップの一枚絵に 1 度だけ掛けて取っておき、マスはそこから効果無しで写す。
+    // マスを描く度に ctx.filter を掛けると、1 回の描き直しで千回以上の効果になり、WebView2 が CPU と GPU を食い潰した (狭間の歪み)
+    const tinted = (img: HTMLImageElement | null | undefined) => (filter ? tint(img, filter) : img);
     const imgs: ImageRefs = {
-      chip: image(assetUrl("chip", { mapset: state.mapset })),
+      chip: tinted(image(assetUrl("chip", { mapset: state.mapset }))),
       // 1〜3 は #mapset-define のマップセット。決まっていなければ既定のチップ(Philly の DefineChipClear)
-      chipOf: (d) => image(assetUrl("chip", { mapset: d === 0 ? state.mapset : (state.defines?.[d] ?? "") })),
-      items: image(FLOOR_ITEMS_URL),
+      chipOf: (d) => tinted(image(assetUrl("chip", { mapset: d === 0 ? state.mapset : (state.defines?.[d] ?? "") }))),
+      items: tinted(image(FLOOR_ITEMS_URL)),
       chara: image,
     };
     // 揺らぎは北固定の時だけ。自キャラの世界の座標は #ex-pos、無ければ #v6 G で数えた位置
     const selfAt = map?.pos ?? (state.walk && { x: state.walk.x, y: state.walk.y });
     const origin = variety && northFix && selfAt ? { x: selfAt.x - board.self.x, y: selfAt.y - board.self.y } : undefined;
-    // 地図の色の調子 (#fx tone)。地形と床の品にだけ掛け、キャラと上に重ねる名前は元の色のまま (drawMap)。
-    // 揺れは描き直す度 (動きの切り替えの 0.5 秒おき) に、6 秒で一往復する色相のずれを足す
-    const tone = state.tone;
-    const wob = tone?.wobble ? tone.wobble * Math.sin((performance.now() / 6000) * 2 * Math.PI) : 0;
-    const filter = tone ? `brightness(${tone.bright}%) hue-rotate(${tone.hue + wob}deg) saturate(${tone.sat}%)` : undefined;
-    const input = { ...board, mapset: state.mapset, origin, filter };
+    const input = { ...board, mapset: state.mapset, origin };
     if (!s) {
       // 滑らせている他のキャラは、残りの分だけ前の位置へずらして描き、終わるまで描き直す
       if (glides.current.size) {
